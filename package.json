@@ -154,6 +154,7 @@
     "@deepseek-ai/dsh-tool-executor-native": "0.2.2-rc.4"
   },
   "scripts": {
+    "check": "pnpm run lint && pnpm run typecheck && pnpm test && pnpm run verify:self-contained && pnpm run check:lockfile",
     "build": "node scripts/prepare.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "typecheck:ci": "tsc -p tsconfig.ci.json --noEmit",
