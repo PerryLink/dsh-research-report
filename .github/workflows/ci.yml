@@ -29,32 +29,8 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck (published 0.1.7-rc.2 peers)
-        run: pnpm run typecheck:ci
-
-      - name: Test
-        run: pnpm test
-
-      - name: Coverage
-        run: pnpm run test:coverage
-
-      - name: Lint
-        run: pnpm run lint
-
-      - name: README sync (five languages)
-        run: node scripts/check-readme-sync.mjs
-
-      - name: Frozen cross-plugin contract
-        run: node scripts/verify-frozen-contract.mjs
-
-      - name: Build
-        run: pnpm run build
-
-      - name: Verify self-contained dependency specs
-        run: pnpm run verify:self-contained
-
-      - name: Verify built artifacts
-        run: pnpm run verify:artifacts
+      - name: Check
+        run: pnpm run check
 
       - name: Pack
         run: pnpm pack
