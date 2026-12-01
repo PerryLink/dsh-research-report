@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-research-report-hero-en-dark.webp">
-  <img src="docs/assets/dsh-research-report-hero-en-light.webp" width="100%" alt="dsh-research-report: o diretório de relatório selado como entrada de hashes — report.md, os hashes de evidência do livro, verification.jsonl e disconfirmation.jsonl convergem em manifest.json, cujo SHA-256 é o selo; a faixa inferior é o verificador autônomo dsh-research-verify">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-en-dark.webp">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-en-light.webp" width="100%" alt="dsh-research-report: o diretório de relatório selado como entrada de hashes — report.md, os hashes de evidência do livro, verification.jsonl e disconfirmation.jsonl convergem em manifest.json, cujo SHA-256 é o selo; a faixa inferior é o verificador autônomo dsh-research-verify">
 </picture>
 
 # dsh-research-report
@@ -41,11 +41,11 @@ dsh plugin --profile <name> add dsh-research-report
 Dê ao modelo um tema e um conjunto de fontes, e o `dsh-research-report` vincula cada claim a snapshots de evidência imutáveis, confere números e citações byte a byte e sela o resultado num diretório de relatório versionado que qualquer pessoa pode reverificar de forma independente. O diretório contém `report.md`, `manifest.json` e os diários de auditoria; o selo é o SHA-256 do `manifest.json`, e o `dsh-research-verify` o recalcula offline sem montar o plugin. Ele deliberadamente não embute um loop de deep-research: a recuperação roda sobre `ctx.web`, as execuções longas sobre `ctx.jobs`, e o planejamento e a síntese ficam com o modelo ou com um plugin upstream.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-research-report-flow-v5-dark.svg">
-  <img src="docs/assets/dsh-research-report-flow-v5-light.svg" width="100%" alt="dsh-research-report: painel 1, o livro de evidências endereçado por conteúdo (captura, sha256, snapshot de objetos, quatro diários JSONL); painel 2, o pente de veredictos por claim (integridade, vínculo, localização literal; cinco veredictos, a primeira correspondência vence e é gravada de volta no livro); painel 3, o diretório de relatório selado (report.md e os dois diários de auditoria convergem em manifest.json, cujo SHA-256 é o selo); a faixa inferior é o binário autônomo dsh-research-verify">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-flow-v5-dark.svg">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-flow-v5-light.svg" width="100%" alt="dsh-research-report: painel 1, o livro de evidências endereçado por conteúdo (captura, sha256, snapshot de objetos, quatro diários JSONL); painel 2, o pente de veredictos por claim (integridade, vínculo, localização literal; cinco veredictos, a primeira correspondência vence e é gravada de volta no livro); painel 3, o diretório de relatório selado (report.md e os dois diários de auditoria convergem em manifest.json, cujo SHA-256 é o selo); a faixa inferior é o binário autônomo dsh-research-verify">
 </picture>
 
-![dsh-research-report: execução real de terminal](docs/assets/dsh-research-report-demo.gif)
+![dsh-research-report: execução real de terminal](https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-demo.gif)
 
 *Repetição animada de uma execução real registrada neste repositório.*
 

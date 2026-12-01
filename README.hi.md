@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-research-report-hero-en-dark.webp">
-  <img src="docs/assets/dsh-research-report-hero-en-light.webp" width="100%" alt="dsh-research-report बैनर: सीलबंद रिपोर्ट डायरेक्टरी हैश फ़ैन-इन के रूप में — report.md, लेजर में रखे एविडेंस हैश, verification.jsonl और disconfirmation.jsonl manifest.json में जुड़ते हैं, जिसका SHA-256 ही सील है; नीचे की पट्टी स्वतंत्र dsh-research-verify है">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-en-dark.webp">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-en-light.webp" width="100%" alt="dsh-research-report बैनर: सीलबंद रिपोर्ट डायरेक्टरी हैश फ़ैन-इन के रूप में — report.md, लेजर में रखे एविडेंस हैश, verification.jsonl और disconfirmation.jsonl manifest.json में जुड़ते हैं, जिसका SHA-256 ही सील है; नीचे की पट्टी स्वतंत्र dsh-research-verify है">
 </picture>
 
 # dsh-research-report
@@ -41,11 +41,11 @@ dsh plugin --profile <name> add dsh-research-report
 मॉडल को एक विषय और स्रोतों का समूह दीजिए, और `dsh-research-report` हर claim को अपरिवर्तनीय एविडेंस स्नैपशॉट से बाँधता है, संख्याओं और उद्धरणों को बाइट-दर-बाइट जाँचता है, फिर परिणाम को एक संस्करणित रिपोर्ट डायरेक्टरी में सील करता है जिसे कोई भी स्वतंत्र रूप से दोबारा जाँच सकता है। डायरेक्टरी में `report.md`, `manifest.json` और ऑडिट जर्नल होते हैं; सील `manifest.json` का SHA-256 है, और `dsh-research-verify` प्लगइन माउंट किए बिना उसे ऑफ़लाइन पुनर्गणना करता है। यह जानबूझकर कोई deep-research लूप नहीं रखता: रिट्रीवल `ctx.web` से, लंबे रन `ctx.jobs` से, और योजना व संश्लेषण मॉडल या अपस्ट्रीम प्लगइन के पास रहते हैं।
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-research-report-flow-v5-dark.svg">
-  <img src="docs/assets/dsh-research-report-flow-v5-light.svg" width="100%" alt="dsh-research-report संरचना: पैनल 1 कंटेंट-एड्रेस्ड एविडेंस लेजर (कैप्चर, sha256, objects स्नैपशॉट, चार JSONL जर्नल); पैनल 2 प्रति-claim वर्डिक्ट कंघी (इंटेग्रिटी, बाइंडिंग, लिटरल लोकेशन; पाँच वर्डिक्ट, पहला मेल जीतता है और लेजर में वापस लिखा जाता है); पैनल 3 सीलबंद रिपोर्ट डायरेक्टरी (report.md और दो ऑडिट जर्नल manifest.json में जुड़ते हैं, जिसका SHA-256 सील है); नीचे की पट्टी वर्कस्पेस से बाहर की dsh-research-verify बाइनरी है">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-flow-v5-dark.svg">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-flow-v5-light.svg" width="100%" alt="dsh-research-report संरचना: पैनल 1 कंटेंट-एड्रेस्ड एविडेंस लेजर (कैप्चर, sha256, objects स्नैपशॉट, चार JSONL जर्नल); पैनल 2 प्रति-claim वर्डिक्ट कंघी (इंटेग्रिटी, बाइंडिंग, लिटरल लोकेशन; पाँच वर्डिक्ट, पहला मेल जीतता है और लेजर में वापस लिखा जाता है); पैनल 3 सीलबंद रिपोर्ट डायरेक्टरी (report.md और दो ऑडिट जर्नल manifest.json में जुड़ते हैं, जिसका SHA-256 सील है); नीचे की पट्टी वर्कस्पेस से बाहर की dsh-research-verify बाइनरी है">
 </picture>
 
-![dsh-research-report का असली टर्मिनल रन](docs/assets/dsh-research-report-demo.gif)
+![dsh-research-report का असली टर्मिनल रन](https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-demo.gif)
 
 *इस रिपॉज़िटरी में दर्ज असली रन का एनिमेटेड रीप्ले।*
 

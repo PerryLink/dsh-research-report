@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-research-report-hero-zh-dark.webp">
-  <img src="docs/assets/dsh-research-report-hero-zh-light.webp" width="100%" alt="dsh-research-report 横幅：封存报告目录的哈希汇封——正文 report.md、账本中的证据哈希、verification.jsonl 与 disconfirmation.jsonl 汇入 manifest.json，封印就是该文件的 SHA-256；下方 dsh-research-verify 可从目录本身重算">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-zh-dark.webp">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-zh-light.webp" width="100%" alt="dsh-research-report 横幅：封存报告目录的哈希汇封——正文 report.md、账本中的证据哈希、verification.jsonl 与 disconfirmation.jsonl 汇入 manifest.json，封印就是该文件的 SHA-256；下方 dsh-research-verify 可从目录本身重算">
 </picture>
 
 # dsh-research-report
@@ -40,15 +40,15 @@ dsh plugin --profile <name> add dsh-research-report
 
 ## 它是什么
 
-![dsh-research-report 真实终端运行](docs/assets/dsh-research-report-demo.gif)
+![dsh-research-report 真实终端运行](https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-demo.gif)
 
 *本仓库一次真实运行的动图回放。*
 
 给模型一个主题和一组来源，`dsh-research-report` 把每条结论（claim）绑定到不可变的证据快照、逐字节核对数字与引文，再把结果封存成一份可独立复核的版本化报告。报告目录里有 `report.md`、`manifest.json` 和审计日志；封印哈希就是 `manifest.json` 的 SHA-256，拿到目录的人用 `dsh-research-verify` 就能离线重算，不需要挂载插件。它刻意不做深研循环：检索与抓取走 `ctx.web`，长任务走 `ctx.jobs`，规划与综合留给模型或上游插件。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-research-report-flow-v5-dark.svg">
-  <img src="docs/assets/dsh-research-report-flow-v5-light.svg" width="100%" alt="dsh-research-report 结构图：左栏是内容寻址证据账本（抓取 → sha256 → objects 快照 + 四本 JSONL 日志），中栏是逐 claim 判定梳（完整性 → 绑定 → 字面定位，五种结论首中即止并回写账本），右栏是封存报告目录（正文与两本审计日志折进 manifest.json，封印为其 SHA-256）；底部是墙外离线复核 dsh-research-verify">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-flow-v5-dark.svg">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-flow-v5-light.svg" width="100%" alt="dsh-research-report 结构图：左栏是内容寻址证据账本（抓取 → sha256 → objects 快照 + 四本 JSONL 日志），中栏是逐 claim 判定梳（完整性 → 绑定 → 字面定位，五种结论首中即止并回写账本），右栏是封存报告目录（正文与两本审计日志折进 manifest.json，封印为其 SHA-256）；底部是墙外离线复核 dsh-research-verify">
 </picture>
 
 ## 三步上手

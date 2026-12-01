@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-research-report-hero-en-dark.webp">
-  <img src="docs/assets/dsh-research-report-hero-en-light.webp" width="100%" alt="dsh-research-report banner: the sealed report directory as a hash fan-in — report.md, the evidence hashes held in the ledger, verification.jsonl and disconfirmation.jsonl fold into manifest.json, whose SHA-256 is the seal; the strip below is the standalone dsh-research-verify recompute">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-en-dark.webp">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-en-light.webp" width="100%" alt="dsh-research-report banner: the sealed report directory as a hash fan-in — report.md, the evidence hashes held in the ledger, verification.jsonl and disconfirmation.jsonl fold into manifest.json, whose SHA-256 is the seal; the strip below is the standalone dsh-research-verify recompute">
 </picture>
 
 # dsh-research-report
@@ -43,8 +43,8 @@ dsh plugin --profile <name> add dsh-research-report
 Give the model a topic and a set of sources, and `dsh-research-report` binds every claim to immutable evidence snapshots, checks the numbers and quotes byte-for-byte, then seals the result into a versioned report directory anyone can re-check independently. The directory holds `report.md`, `manifest.json`, and the audit journals; the seal is the SHA-256 of `manifest.json`, and `dsh-research-verify` recomputes it offline without mounting the plugin. It deliberately ships no deep-research loop: retrieval runs over `ctx.web`, long runs over `ctx.jobs`, and planning and synthesis stay with the model or an upstream plugin.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-research-report-flow-v5-dark.svg">
-  <img src="docs/assets/dsh-research-report-flow-v5-light.svg" width="100%" alt="dsh-research-report structure: panel 1 is the content-addressed evidence ledger (capture, sha256, objects snapshot, four JSONL journals); panel 2 is the per-claim verdict comb (integrity, binding, literal location; five verdicts, first match wins, written back to the ledger); panel 3 is the sealed report directory (report.md and the two audit journals fold into manifest.json, whose SHA-256 is the seal); the rail underneath is the out-of-workspace dsh-research-verify binary">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-flow-v5-dark.svg">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-flow-v5-light.svg" width="100%" alt="dsh-research-report structure: panel 1 is the content-addressed evidence ledger (capture, sha256, objects snapshot, four JSONL journals); panel 2 is the per-claim verdict comb (integrity, binding, literal location; five verdicts, first match wins, written back to the ledger); panel 3 is the sealed report directory (report.md and the two audit journals fold into manifest.json, whose SHA-256 is the seal); the rail underneath is the out-of-workspace dsh-research-verify binary">
 </picture>
 
 ## Three-step setup
@@ -128,7 +128,7 @@ Three things carry the trust: evidence is immutable, checks are recomputable, an
 
 ### Examples
 
-![dsh-research-report: real terminal run](docs/assets/dsh-research-report-demo.gif)
+![dsh-research-report: real terminal run](https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-demo.gif)
 
 *Animated replay of a real run recorded in this repository.*
 
