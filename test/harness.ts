@@ -10,10 +10,13 @@ import { Context } from '@deepseek-ai/cordis'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import SessionStore, { SessionId, type Session } from '@deepseek-ai/dsh-session'
+import { buildSessionHeader, checkSessionLog, SessionId, type Session } from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import type { ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import { LocalJobRegistry } from '@deepseek-ai/dsh-jobs-local'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -31,6 +34,25 @@ export interface BaseHarness {
 }
 
 /**
+ * Create and publish a live Session on the 0.2.3 API: array-backed data is
+ * prepared by the store, entered, and announced, and the effect owns the
+ * detach. This replaces the removed synchronous `ctx.sessions.create`.
+ * @param ctx - the context mounting a SessionStore.
+ * @param id - explicit session id (the new API has no generated ids).
+ * @returns the live store-owned session.
+ */
+export function createSession(ctx: Context, id: string): Session {
+  const sessionId = SessionId(id)
+  const data = new ArraySessionData(checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot'))
+  const session = ctx.sessions.prepare(data, { mode: 'create' })
+  ctx.effect(function* () {
+    yield ctx.sessions.enter(session)
+    ctx.sessions.announce(session)
+  }, 'test: createSession')
+  return session
+}
+
+/**
  * Mount the real services the plugin injects, plus a real session and a
  * minimal agent for scoped tool resolution. The temp root is fresh per base.
  * @param sessionId - session id to create (defaults to `rr-harness`).
@@ -41,11 +63,14 @@ export interface BaseHarness {
 export async function mountBase(sessionId = 'rr-harness', options: { jobs?: boolean } = {}): Promise<BaseHarness> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
-  const session = ctx.sessions.create(SessionId(sessionId))
+  // 0.2.3: SystemPrompt injects the projection registry, so it must be mounted
+  // before the prompt service whose sections the plugin registers.
+  await ctx.plugin(SessionProjectionRegistry)
+  const session = createSession(ctx, sessionId)
   await ctx.plugin(SystemPrompt, { personaPrefix: '' })
   await ctx.plugin(ToolRuntime)
-  // 0.2.2: raw batch execution lives behind a pluggable executor.
-  await ctx.plugin(NativeToolExecutor)
+  // 0.2.3: registration and scoped dispatch live behind a pluggable tool root.
+  await ctx.plugin(NativeToolRegistry)
   if (options.jobs !== false) {
     await ctx.plugin(LocalJobRegistry, { maxConcurrentJobsPerOwner: 10 })
     // A root-attached controller serves every owner (dsh-tool-jobs plays this

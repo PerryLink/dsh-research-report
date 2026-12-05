@@ -61,7 +61,7 @@ describe('tool triple interface (U2)', () => {
 
     for (const name of ['evidence_add', 'research_report', 'ledger_query', 'research_trail'] as const) {
       // 1. Model-facing parameter schema.
-      const schema = base.ctx.tools.schemas().find(entry => entry.name === name)
+      const schema = base.ctx.tools.getAll().find(entry => entry.name === name)
       expect(schema, `${name}: parameter schema should be registered`).toBeDefined()
       expect(Object.keys(schema!.parameters).length, `${name}: parameter schema should not be empty`).toBeGreaterThan(0)
 

@@ -13,7 +13,8 @@
 import { Context } from '@deepseek-ai/cordis'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
-import { SessionId } from '@deepseek-ai/dsh-session'
+import { buildSessionHeader, checkSessionLog, SessionId } from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -29,6 +30,24 @@ const configPath = resolve(configArgument)
 // Resolve bare package rows from this repository's dependency tree so the
 // composition works with config files written anywhere (e.g. a temp dir).
 const configRequire = createRequire(resolve(import.meta.dirname, '../package.json'))
+
+/**
+ * R6 helper: build array-backed log data, let the store prepare it, then enter
+ * and announce it (the replaced `ctx.sessions.create` did all four steps).
+ * @param {import('@deepseek-ai/cordis').Context} ctx - context with a session store.
+ * @param {string} id - explicit session id.
+ * @returns the live session.
+ */
+function createSession(ctx, id) {
+  const sessionId = SessionId(id)
+  const data = new ArraySessionData(checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot'))
+  const session = ctx.sessions.prepare(data, { mode: 'create' })
+  ctx.effect(function* () {
+    yield ctx.sessions.enter(session)
+    ctx.sessions.announce(session)
+  }, 'loader-runner: createSession')
+  return session
+}
 
 const ctx = new Context()
 try {
@@ -54,9 +73,9 @@ try {
   await rethrowFirstFailedRow()
 
   // Authoritative registries carry the plugin's contributions.
-  const schemas = ctx.tools.schemas()
+  const tools = ctx.tools.getAll()
   for (const toolName of ['evidence_add', 'research_report', 'ledger_query']) {
-    if (!schemas.some(schema => schema.name === toolName)) {
+    if (!tools.some(tool => tool.name === toolName)) {
       throw new Error(`Loader composition: ${toolName} tool is missing from the tools registry`)
     }
   }
@@ -69,7 +88,7 @@ try {
   let addedId
   if (fixtureArgument !== undefined) {
     const fixturePath = resolve(fixtureArgument)
-    const session = ctx.sessions.create(SessionId('dsh-research-report-loader-runner'))
+    const session = createSession(ctx, 'dsh-research-report-loader-runner')
     const agent = /** @type {any} */ ({
       id: session.id,
       options: { provider: 'deepseek', model: 'demo-model' },
@@ -111,7 +130,7 @@ try {
   }
 
   const summary = {
-    tools: schemas.map(schema => schema.name),
+    tools: tools.map(tool => tool.name),
     service: 'researchReport',
     ...(addedId === undefined ? {} : { evidenceId: addedId }),
   }

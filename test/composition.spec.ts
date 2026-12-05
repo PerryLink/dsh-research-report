@@ -1,7 +1,8 @@
 /**
  * Real Loader composition suite (community five-layer model, layers 4–5):
  * an independent process mounts the Loader over a cordis.yml with the real
- * harness service rows (session/system-prompt/tools), then the plugin row
+ * harness service rows (session-store/session-data/projection/system-prompt/
+ * tools), then the plugin row
  * with config. The plugin row points at the built `lib/index.js`, so the
  * suite also carries the plain-Node built entry smoke. The negative
  * regressions are here too: invalid config fails loud, and a default export
@@ -28,10 +29,14 @@ function configFor(pluginRow: string, configLines: string[] = []): string {
   const ledgerRoot = join(temporaryRoot, 'ledger').replace(/\\/gu, '/')
   const reportRoot = join(temporaryRoot, 'reports').replace(/\\/gu, '/')
   return [
-    "- name: '@deepseek-ai/dsh-session'",
+    '- id: session',
+    "  name: '@deepseek-ai/dsh-session-store'",
+    '- id: session-data-persisted',
+    "  name: '@deepseek-ai/dsh-session-data-persisted'",
+    "- name: '@deepseek-ai/dsh-session-projection'",
     "- name: '@deepseek-ai/dsh-system-prompt'",
     "- name: '@deepseek-ai/dsh-tools'",
-    "- name: '@deepseek-ai/dsh-tool-executor-native'",
+    "- name: '@deepseek-ai/dsh-tool-registry-native'",
     `- name: ${JSON.stringify(pluginRow)}`,
     '  config:',
     `    ledgerRoot: ${JSON.stringify(ledgerRoot)}`,

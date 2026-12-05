@@ -34,15 +34,16 @@ function valueOf<T>(result: { isError: boolean; value?: unknown }): T {
 
 describe('adaptive audit gate (regression lock)', () => {
   it('pins the host vocabulary size', () => {
-    // 63 is the size of KNOWN_SESSION_EVENT_TYPES at *runtime*: this test file
+    // 65 is the size of KNOWN_SESSION_EVENT_TYPES at *runtime*: this test file
     // resolves `@deepseek-ai/dsh-session` from node_modules, i.e. the installed
-    // 0.2.2-rc.3 peer. The rc.1 → rc.3 bump moved this number 62 → 63: the
-    // 0.2.2 line adds the `team/mode` event. Measured on this machine:
-    // 0.2.2-rc.1 = 62, 0.2.2-rc.3 = 63.
+    // 0.2.3-alpha.4 peer. The 0.2.2 → 0.2.3 bump moved this number 63 → 65: the
+    // alpha.4 line adds `action-cards/decision` and `workspace-root/change`.
+    // Measured on this machine:
+    // 0.2.2-rc.1 = 62, 0.2.2-rc.3 = 63, 0.2.2-rc.4 = 63, 0.2.3-alpha.4 = 65.
     // A red here is the wanted signal: the upstream vocabulary moved, so
     // re-snapshot the set and re-check the assertions below before touching
     // this number.
-    expect(KNOWN_SESSION_EVENT_TYPES.size).toBe(63)
+    expect(KNOWN_SESSION_EVENT_TYPES.size).toBe(65)
   })
 
   it('names the 0.2.2 addition instead of trusting the count alone', () => {
@@ -63,6 +64,13 @@ describe('adaptive audit gate (regression lock)', () => {
     for (const type of OWN_EVENT_TYPES) {
       expect(KNOWN_SESSION_EVENT_TYPES.has(type)).toBe(false)
     }
+  })
+
+  it('names the 0.2.3 additions instead of trusting the count alone', () => {
+    // alpha.4 grew the vocabulary by two, so both are pinned by name as well:
+    // the action-card decision event and the workspace-root change notice.
+    expect(KNOWN_SESSION_EVENT_TYPES.has('action-cards/decision')).toBe(true)
+    expect(KNOWN_SESSION_EVENT_TYPES.has('workspace-root/change')).toBe(true)
   })
 
   it('never appends an audit event on a host that does not know the vocabulary', async () => {

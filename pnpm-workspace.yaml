@@ -13,4 +13,4 @@ allowBuilds:
 verifyDepsBeforeRun: false
 
 overrides:
-  '@deepseek-ai/schemastery': 3.18.5
+  '@deepseek-ai/schemastery': 3.20.0-alpha.3

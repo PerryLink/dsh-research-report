@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Compatibility: migrate the test harness, Loader composition runner, and tool-schema assertions to DeepSeek Harness 0.2.3-alpha.4 — session-store/data/projection composition rows, the R6 array-backed session helper in place of `ctx.sessions.create`, `ctx.tools.getAll()` in place of `schemas()`, tool-registry-native, and the updated host event vocabulary.
+
 ## [0.4.5] - 2026-11-22
 
 ### Changed
