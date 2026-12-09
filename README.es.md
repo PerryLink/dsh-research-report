@@ -16,7 +16,7 @@ Motor de informes de investigación verificables para DeepSeek Harness: cada cla
 [Instalar](#instalación-en-tres-pasos) · [Configuración](#configuración) · [FAQ](#faq) · [简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Português](README.pt.md) · [हिन्दी](README.hi.md)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-3366CC?style=flat-square&labelColor=2B3245)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.1.6%20%3C0.3.0-4B67B4?style=flat-square&labelColor=2B3245)](#compatibilidad)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.2%20%3C0.3.0-4B67B4?style=flat-square&labelColor=2B3245)](#compatibilidad)
 [![npm](https://img.shields.io/npm/v/dsh-research-report?style=flat-square&labelColor=2B3245&color=CB3837)](https://www.npmjs.com/package/dsh-research-report)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-research-report/ci.yml?branch=main&label=CI&style=flat-square&labelColor=2B3245)](https://github.com/PerryLink/dsh-research-report/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24.9-339933?style=flat-square&labelColor=2B3245)](#compatibilidad)
@@ -308,7 +308,7 @@ Este plugin no compite estructuralmente por los recursos de otro plugin:
 | Superficie | Estado |
 | --- | --- |
 | Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4` (verificado el 2026-12-05). Línea npm dev/test `0.2.3-alpha.4`; la matriz compat fija las líneas peer declaradas. En 0.1.5-alpha.1 (adaptado el 2026-11-18) el sobre de sesión conserva su campo ignorable solo para compatibilidad de lectura de logs almacenados; `Session.append` aún no puede estamparlo, por lo que el comportamiento de la puerta de auditoría no cambia. |
-| Node | `^22.19.0 \|\| >=24.9.0`, solo ESM (`"type": "module"`) |
+| Node | `^24.22.3 \|\| >=26.13.1`, solo ESM (`"type": "module"`) |
 | Plataformas | Dondequiera que corra DSH (host puro; la red solo se alcanza por `ctx.web`) |
 | Modelo | Modelos de texto totalmente soportados; la verificación es comparación de bytes, sin capacidad de modelo extra |
 

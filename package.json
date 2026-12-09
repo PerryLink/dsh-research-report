@@ -78,6 +78,7 @@
         "0.1.7-rc.1",
         "0.1.7-rc.2",
         "0.2.1-alpha.1",
+        "0.2.2-rc.5",
         "0.2.3-alpha.4"
       ]
     },
@@ -106,8 +107,8 @@
     "citation-verification"
   ],
   "engines": {
-    "node": "^22.19.0 || >=24.9.0",
-    "dsh": ">=0.2.0-0 <0.4.0-0"
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": ">=0.2.2-0 <0.3.0"
   },
   "packageManager": "pnpm@11.7.0",
   "peerDependencies": {
@@ -160,7 +161,7 @@
   },
   "scripts": {
     "coverage": "vitest run --coverage",
-    "check": "pnpm run lint && pnpm run typecheck && pnpm test && pnpm run verify:self-contained && pnpm run check:lockfile && pnpm run typecheck:ci && pnpm run test:coverage && node scripts/check-readme-sync.mjs && node scripts/verify-frozen-contract.mjs && pnpm run build && pnpm run verify:artifacts",
+    "check": "pnpm run lint && pnpm run check:version && pnpm run typecheck && pnpm test && pnpm run verify:self-contained && pnpm run check:lockfile && pnpm run typecheck:ci && pnpm run test:coverage && node scripts/check-readme-sync.mjs && node scripts/verify-frozen-contract.mjs && pnpm run build && pnpm run verify:artifacts",
     "build": "node scripts/prepare.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "typecheck:ci": "tsc -p tsconfig.ci.json --noEmit",
@@ -171,6 +172,8 @@
     "prepare": "node scripts/prepare.mjs",
     "verify:self-contained": "node scripts/verify-self-contained.mjs",
     "check:lockfile": "node scripts/check-lockfile-drift.mjs",
+    "check:version": "node scripts/check-version-sync.mjs",
+    "check:published": "node scripts/check-published.mjs",
     "verify:artifacts": "node scripts/verify-artifacts.mjs",
     "verify:readme-sync": "node scripts/check-readme-sync.mjs",
     "verify:frozen-contract": "node scripts/verify-frozen-contract.mjs",

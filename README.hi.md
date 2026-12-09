@@ -16,7 +16,7 @@ DeepSeek Harness के लिए सत्यापन-योग्य शो�
 [इंस्टॉल](#तीन-चरणों-में-शुरुआत) · [कॉन्फ़िगरेशन](#कॉन्फ़िगरेशन) · [FAQ](#faq) · [简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Português](README.pt.md) · [हिन्दी](README.hi.md)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-3366CC?style=flat-square&labelColor=2B3245)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.1.6%20%3C0.3.0-4B67B4?style=flat-square&labelColor=2B3245)](#संगतता)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.2%20%3C0.3.0-4B67B4?style=flat-square&labelColor=2B3245)](#संगतता)
 [![npm](https://img.shields.io/npm/v/dsh-research-report?style=flat-square&labelColor=2B3245&color=CB3837)](https://www.npmjs.com/package/dsh-research-report)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-research-report/ci.yml?branch=main&label=CI&style=flat-square&labelColor=2B3245)](https://github.com/PerryLink/dsh-research-report/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24.9-339933?style=flat-square&labelColor=2B3245)](#संगतता)
@@ -308,7 +308,7 @@ dsh-research-verify --report <dir> [--seal <sha256>] [--ledger <dir>] [--format 
 | सतह | स्थिति |
 | --- | --- |
 | Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4` (2026-12-05 को सत्यापित)। npm dev/test लाइन `0.2.3-alpha.4`; compat मैट्रिक्स घोषित peer लाइनें पिन करता है। 0.1.5-alpha.1 (2026-11-18 को अनुकूलित) पर सत्र envelope ignorable फ़ील्ड केवल संग्रहीत-लॉग पढ़ने की संगतता के लिए रखता है; `Session.append` अब भी उसे स्टाम्प नहीं कर सकता, इसलिए ऑडिट-गेट व्यवहार अपरिवर्तित है। |
-| Node | `^22.19.0 \|\| >=24.9.0`, केवल ESM (`"type": "module"`) |
+| Node | `^24.22.3 \|\| >=26.13.1`, केवल ESM (`"type": "module"`) |
 | प्लेटफ़ॉर्म | जहाँ भी DSH चले (शुद्ध host; नेटवर्क केवल `ctx.web` से) |
 | मॉडल | टेक्स्ट मॉडल पूर्णतः समर्थित; सत्यापन बाइट तुलना है, अतिरिक्त मॉडल क्षमता आवश्यक नहीं |
 

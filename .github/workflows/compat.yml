@@ -8,8 +8,8 @@ name: Compat
 #      run one keyless headless task. MISSING_CREDENTIAL proves the plugin tree
 #      loaded; a hang (pending service) hits the 120s timeout and fails, which
 #      is exactly how a missing injected service surfaces. The job runs a matrix
-#      over every declared peer line, so each supported host line gets a real
-#      profile smoke instead of only the latest one.
+#      over the two host lines we release-test: npm latest (0.2.2-rc.5) and npm
+#      alpha (0.2.3-alpha.4), so each supported line gets a real profile smoke.
 #   3. uninstall: the profile install must be fully reversible.
 # Platform guard: every assertion here is platform-neutral. Platform-specific
 # behavior (Windows/macOS-only rows) is never asserted on this Linux runner.
@@ -31,7 +31,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
@@ -52,11 +52,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
-      # Both declared peer lines are smoke-tested; one red line must not hide
+      # Both tested host lines are smoke-tested; one red line must not hide
       # the other line's result.
       fail-fast: false
       matrix:
-        dsh: ['0.2.3-alpha.4']
+        dsh: ['0.2.2-rc.5', '0.2.3-alpha.4']
     steps:
       - uses: actions/checkout@v7
 
@@ -66,7 +66,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
