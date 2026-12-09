@@ -54,6 +54,8 @@ const evidenceViewSchema = {
     integrity: { type: 'string', required: true, enum: ['ok', 'tampered', 'missing'] },
     journal: { type: 'string' },
     year: { type: 'string' },
+    originVerified: { type: 'boolean' },
+    originUnverified: { type: 'boolean' },
     sessionRef: {
       type: 'object',
       additionalProperties: false,
@@ -88,6 +90,8 @@ const claimViewSchema = {
         claimId: { type: 'string', required: true },
         status: { type: 'string', required: true, enum: ['verified', 'unverified', 'contradicted', 'insufficient', 'disproven'] },
         note: { type: 'string' },
+        originUnverified: { type: 'boolean' },
+        originUnverifiedEvidenceIds: { type: 'array', items: { type: 'string' } },
         at: { type: 'string', required: true },
       },
     },
@@ -123,6 +127,7 @@ function renderValue(value: LedgerQueryValue): { type: 'text'; text: string }[] 
         `  origin: ${item.origin}`,
         `  sha256: ${item.hash}`,
         `  captured: ${item.capturedAt} (${item.bytes} bytes)`,
+        `  provenance: ${item.originVerified === true ? 'origin verified (captured by the plugin)' : 'origin UNVERIFIED (caller-supplied content; byte stability only)'}`,
       ]
       if (item.integrity !== 'ok') {
         lines.push(`  WARNING: the stored bytes no longer match the indexed hash — any claim bound to this evidence verifies as contradicted`)
@@ -141,6 +146,9 @@ function renderValue(value: LedgerQueryValue): { type: 'text'; text: string }[] 
         lines.push('  verdict: (never verified)')
       } else {
         lines.push(`  verdict: ${claim.verdict.status} at ${claim.verdict.at}${claim.verdict.note === undefined ? '' : ` — ${claim.verdict.note}`}`)
+        if (claim.verdict.originUnverified === true) {
+          lines.push(`  provenance: origin UNVERIFIED for ${claim.verdict.originUnverifiedEvidenceIds?.join(', ') ?? 'bound evidence'}`)
+        }
       }
       return [{ type: 'text', text: lines.join('\n') }]
     }

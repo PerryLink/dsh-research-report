@@ -74,6 +74,11 @@ function parseArgs(argv: readonly string[]): CliArgs {
 
 /** Read one evidence snapshot from a ledger root by its manifest evidence record. */
 async function readLedgerEvidence(ledgerRoot: string, record: ReportManifest['evidence'][number]): Promise<{ content: string; integrity: 'ok' | 'tampered' | 'missing' } | undefined> {
+  if (!/^[0-9a-f]{64}$/u.test(record.sha256)) {
+    throw new Error(
+      `manifest evidence "${record.id}" has an invalid sha256 ${JSON.stringify(record.sha256)}; refusing to read outside objects/`,
+    )
+  }
   let content: string
   try {
     content = await readFile(path.join(ledgerRoot, 'objects', record.sha256), 'utf8')

@@ -104,11 +104,12 @@ Todos los plugins de PerryLink aparecen en el mercado integrado de DSH Desktop: 
 
 ## Capacidades clave
 
-Tres cosas sostienen la confianza: la evidencia es inmutable, las comprobaciones son recalculables y las brechas nunca se ocultan.
+Cuatro cosas sostienen la confianza: la evidencia es inmutable, las comprobaciones son recalculables, la procedencia se etiqueta con honestidad y las brechas nunca se ocultan.
 
 - **Libro de evidencia (evidence ledger)** — almacén de instantáneas direccionado por contenido (`<ledgerRoot>/objects/<sha256>` + diarios JSONL). El mismo contenido se guarda una sola vez; las instantáneas son inmutables; cada lectura recomputa el hash, de modo que la manipulación o el borrado se detectan en lugar de confiarse.
+- **Procedencia honesta** — el `content` aportado por el llamador se registra como `originUnverified`: el libro demuestra que esos bytes no cambiaron, **no** que provengan del `origin` declarado. Los bytes capturados por este paquete (fetch por `ctx.web` o lectura de un archivo del workspace) se registran como `originVerified`. La diferencia aparece en la nota del veredicto, el Apéndice B y la comprobación de máquina; nunca se reetiqueta como fuente verificada.
 - **Vínculo claim ↔ evidencia** — los claims se registran con los ids de evidencia en que se apoyan; el libro conserva el vínculo y cada veredicto de verificación (gana el más reciente).
-- **Verificación a nivel de byte** — cada número y cada fragmento entrecomillado de un claim debe poder localizarse literalmente en las instantáneas vinculadas. Sin evidencia vinculada, o sin literal comprobable, el claim se marca `unverified`; evidencia vinculada que no puede confirmar ni desmentir los literales citados lo marca `insufficient`; una etiqueta cuyo valor difiere en la instantánea (y el valor citado está ausente) lo marca `disproven`; instantáneas manipuladas o ausentes lo marcan `contradicted`. Sin semántica, sin embeddings: solo comprobaciones de bytes auditables.
+- **Verificación a nivel de byte** — cada número y cada fragmento entrecomillado de un claim debe poder localizarse literalmente en las instantáneas vinculadas. Sin evidencia vinculada, o sin literal comprobable, el claim se marca `unverified`; evidencia vinculada que no puede confirmar ni desmentir los literales citados lo marca `insufficient`; una etiqueta cuyo valor difiere en la instantánea lo marca `disproven`, aunque el valor citado también aparezca en otra etiqueta; instantáneas manipuladas o ausentes lo marcan `contradicted`. Sin semántica, sin embeddings: solo comprobaciones de bytes auditables.
 - **Puente numérico opcional** — cuando un claim cita un dataset estructurado del workspace (CSV/JSON) y `dsh-data-quality` está montado, las citas se verifican con tolerancias mediante su contrato congelado `verifyCitations`; una discrepancia del dataset desmiente el claim.
 - **Evidencia DOI (sin red)** — los orígenes DOI se validan determinísticamente (estructura `10.xxxx/xxxx`, lista blanca de prefijos y juego de caracteres DOI); los DOI inválidos fallan ruidosamente. Se acepta metadato opcional de revista/año, y `requireJournalMetadata` solo restringe la evidencia DOI académica cuando está habilitado.
 - **Informes sellados versionados** — `<reportRoot>/<slug(topic)>/<YYYYMMDD-HHmmss>/report.md` + `manifest.json` + `verification.jsonl` + `disconfirmation.jsonl`; el hash de sellado es el SHA-256 del manifiesto, que a su vez lleva el hash del informe, los hashes de toda la evidencia y el hash de cada diario de auditoría.
@@ -122,7 +123,7 @@ Tres cosas sostienen la confianza: la evidencia es inmutable, las comprobaciones
 
 ### Superficie de herramientas
 
-- **`evidence_add({ origin, content?, title? })`** — registra una instantánea de evidencia. Con `content` el texto se guarda tal cual; sin él, un origen URL se descarga mediante `ctx.web` y una ruta relativa del workspace se lee del disco (las lecturas nunca escapan del workspace). Devuelve el id de evidencia y el hash SHA-256.
+- **`evidence_add({ origin, content?, title? })`** — registra una instantánea de evidencia. Con `content` el texto se guarda tal cual y se marca `originUnverified` (el origen es una afirmación); sin él, un origen URL se descarga mediante `ctx.web` y una ruta relativa del workspace se lee del disco (las lecturas nunca escapan del workspace), marcado `originVerified`. Devuelve el id de evidencia, el hash SHA-256 y la marca de procedencia.
 - **`research_report({ topic, title?, sections, claims, evidenceRefs, gather?, depth?, background? })`** — ensambla y sella un informe: valida (las referencias a claims no registrados se rechazan ruidosamente), verifica cada claim, renderiza `report.md` con marcas visibles, escribe `manifest.json` y devuelve el hash del sello. `gather: true` ejecuta UNA ronda de búsqueda sobre `ctx.web` y devuelve evidencia candidata capturada más una lista explícita de brechas; nunca ensambla automáticamente. `background: true` devuelve `{ kind: 'background', jobId }` mediante `ctx.jobs`.
 - **`ledger_query({ claimId? | evidenceId? })`** — consultas de solo lectura de vínculos y veredictos; la evidencia se re-hashea al leer, de modo que una instantánea manipulada o ausente se reporta explícitamente. Sin id, devuelve un resumen del libro.
 - **`ctx.researchReport.assemble(request)`** — la superficie de servicio congelada para plugins hermanos (ver `src/service.ts`; protegida byte a byte por [`scripts/verify-frozen-contract.mjs`](scripts/verify-frozen-contract.mjs)).
@@ -185,7 +186,7 @@ dsh-research-verify --report <dir> [--seal <sha256>] [--ledger <dir>] [--format 
 - `--ledger <dir>` — la raíz del libro de evidencia (`objects/<sha256>` + `index.jsonl`), que habilita las re-comprobaciones byte a byte por claim. Omitido = las re-comprobaciones se saltan honestamente.
 - `--format` — `json` (por defecto) o `sarif` (SARIF 2.1.0).
 
-Recalcula el hash del sello (SHA-256 de `manifest.json`), el hash de `report.md` y los hashes de los diarios de auditoría, vuelve a ejecutar la comprobación byte a byte y de integridad de cada claim, y sale con código distinto de cero cuando falla cualquier comprobación ejecutada. Las mismas funciones `verifySealedReport` / `buildVerificationReport` / `renderSarif` / `renderVerificationJson` se exportan desde el paquete para uso como biblioteca.
+Recalcula el hash del sello (SHA-256 de `manifest.json`), el hash de `report.md` y los hashes de los diarios de auditoría, vuelve a ejecutar la comprobación byte a byte y de integridad de cada claim, y sale con código distinto de cero cuando falla cualquier comprobación ejecutada; las salidas JSON y SARIF también listan la evidencia `originUnverified`. Las mismas funciones `verifySealedReport` / `buildVerificationReport` / `renderSarif` / `renderVerificationJson` se exportan desde el paquete para uso como biblioteca.
 
 ## Configuración
 
@@ -270,6 +271,7 @@ Es el diseño a nivel de byte: la comprobación integrada localiza literales num
 ## Límites de seguridad
 
 - **Anti-manipulación por construcción** — cada lectura de instantánea recalcula SHA-256 contra el índice; una discrepancia hace que los claims vinculados se verifiquen como `contradicted` y `ledger_query` informe `integrity: tampered`/`missing`.
+- **Límite de procedencia** — el direccionamiento por contenido demuestra «estos bytes no cambiaron», no «estos bytes vienen de este `origin`». Solo los bytes capturados por este paquete (fetch de ctx.web o lectura del workspace) son `originVerified`; el contenido en línea es `originUnverified` y se etiqueta así en el veredicto, el apéndice y la comprobación de máquina. No debe leerse como fuente verificada.
 - **Confinamiento al workspace** — las lecturas locales de evidencia se resuelven contra la raíz del workspace y rechazan escapes (ambos lados pasan por `path.resolve` antes de comparar).
 - **Configuración que falla ruidosamente** — los límites inválidos lanzan al montar; las referencias a claims no registrados, los ids de evidencia desconocidos y los conflictos id/contenido lanzan al ensamblar.
 - **Sin manejo de credenciales, sin red oculta** — la captura por URL pasa por `ctx.web` (la selección de proveedor, la taxonomía de errores y cualquier política SSRF quedan en los proveedores web del despliegue).
@@ -284,7 +286,8 @@ Es el diseño a nivel de byte: la comprobación integrada localiza literales num
 
 ## Limitaciones conocidas
 
-- **A nivel de byte, no semántico** — la comprobación integrada localiza literales numéricos y entrecomillados de forma literal; los claims parafraseados sin un literal comprobable se verifican como `unverified`, y un claim verdadero cuyo número está ausente mientras su etiqueta aparece con otro valor se lee como `contradicted`. Es una elección deliberada de la v1 (auditable antes que ingenioso).
+- **A nivel de byte, no semántico** — la comprobación integrada localiza literales numéricos y entrecomillados de forma literal; los claims parafraseados sin un literal comprobable se verifican como `unverified`, y una etiqueta cuyo valor difiere en la instantánea se lee como `disproven`, aunque el número citado también aparezca bajo otra etiqueta. Es una elección deliberada de la v1 (auditable antes que ingenioso).
+- **La verdad del origen no se reconstruye offline** — la evidencia `originUnverified` solo demuestra que sus bytes no cambiaron. `originVerified` debe establecerse en el primer registro mediante un fetch de ctx.web o una lectura del workspace; volver a registrar el mismo contenido reutiliza el registro existente (una captura posterior no actualiza la marca en silencio).
 - **Los eventos de sesión son adaptativos** — el plugin declara eventos de sesión tipados `research-report/evidence`, `research-report/verify` y `research-report/seal`, pero el `Session.append` de 0.1.5-alpha.1 sigue sin exponer la opción `ignorable` ni una superficie de registro de eventos de plugin, así que los appends solo se activan cuando el build del host conoce los tipos (de lo contrario la capa de persistencia rechazaría el log al restaurar). Los diarios del libro son siempre la fuente durable de verdad.
 - **Los perfiles por defecto no montan proveedor de fetch** — el `dsh-base` distribuido solo monta búsqueda, así que la captura por URL falla ruidosamente (`WEB_UNAVAILABLE`/`WEB_PROVIDER_UNAVAILABLE`) hasta configurar un proveedor de fetch; el `gather` basado en búsqueda lista las fuentes no capturadas en la lista de brechas.
 - **Alcance de un solo workspace** — las raíces del libro y de los informes se resuelven contra el directorio de trabajo del harness al montar; los despliegues multi-workspace deben configurar raíces absolutas por perfil.
@@ -304,7 +307,7 @@ Este plugin no compite estructuralmente por los recursos de otro plugin:
 
 | Superficie | Estado |
 | --- | --- |
-| Harness | DeepSeek Harness `dsh-v0.2.2-rc.4` (verificado el 2026-11-18). Línea npm dev/test `0.1.7-rc.2`; la matriz compat fija las cuatro líneas peer declaradas. En 0.1.5-alpha.1 (adaptado el 2026-11-18) el sobre de sesión conserva su campo ignorable solo para compatibilidad de lectura de logs almacenados; `Session.append` aún no puede estamparlo, por lo que el comportamiento de la puerta de auditoría no cambia. |
+| Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4` (verificado el 2026-12-05). Línea npm dev/test `0.2.3-alpha.4`; la matriz compat fija las líneas peer declaradas. En 0.1.5-alpha.1 (adaptado el 2026-11-18) el sobre de sesión conserva su campo ignorable solo para compatibilidad de lectura de logs almacenados; `Session.append` aún no puede estamparlo, por lo que el comportamiento de la puerta de auditoría no cambia. |
 | Node | `^22.19.0 \|\| >=24.9.0`, solo ESM (`"type": "module"`) |
 | Plataformas | Dondequiera que corra DSH (host puro; la red solo se alcanza por `ctx.web`) |
 | Modelo | Modelos de texto totalmente soportados; la verificación es comparación de bytes, sin capacidad de modelo extra |
@@ -335,8 +338,8 @@ pnpm run check:lockfile
 pnpm pack
 ```
 
-- `typecheck` resuelve `@deepseek-ai/*` con los peers 0.1.7-rc.2 instalados; `typecheck:ci` quita `skipLibCheck` y habilita `verbatimModuleSyntax` contra los tipos publicados. Ambos deben mantenerse en verde.
-- Las pruebas usan los `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` reales de los peers 0.1.7-rc.2; solo los backends de red son proveedores scriptados registrados en los registros reales de `ctx.web`.
+- `typecheck` resuelve `@deepseek-ai/*` con los peers 0.2.3-alpha.4 instalados; `typecheck:ci` quita `skipLibCheck` y habilita `verbatimModuleSyntax` contra los tipos publicados. Ambos deben mantenerse en verde.
+- Las pruebas usan los `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` reales de los peers 0.2.3-alpha.4; solo los backends de red son proveedores scriptados registrados en los registros reales de `ctx.web`.
 - Release: `node scripts/release.mjs <x.y.z>` (bump, sella CHANGELOG, re-ejecuta la puerta, commit + tag; nunca hace push).
 - Las imágenes del README se generan programáticamente con [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Python + Pillow): la banda ráster es `docs/assets/dsh-research-report-hero-{zh,en}-{light,dark}.webp` (1440×576) y el diagrama de estructura SVG escrito a mano es `docs/assets/dsh-research-report-flow-v5-{light,dark}.svg` (1100×660), seguros de re-ejecutar y compartidos por los cinco idiomas.
 

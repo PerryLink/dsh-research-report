@@ -66,6 +66,8 @@ const verdictSchema = {
     claimId: { type: 'string', required: true },
     status: { type: 'string', required: true, enum: ['verified', 'unverified', 'contradicted', 'insufficient', 'disproven'] },
     note: { type: 'string' },
+    originUnverified: { type: 'boolean' },
+    originUnverifiedEvidenceIds: { type: 'array', items: { type: 'string' } },
   },
 } as const
 
@@ -176,11 +178,16 @@ function renderSealed(value: SealedValue): string {
   if (value.driftCount > 0) {
     lines.push(`drift: ${value.driftCount} claim(s) drifted from a prior verified verdict during the pre-delivery re-audit`)
   }
-  const problems = value.verdicts.filter(verdict => verdict.status !== 'verified')
+  const originUnverifiedCount = value.verdicts.filter(verdict => verdict.originUnverified === true).length
+  if (originUnverifiedCount > 0) {
+    lines.push(`origin provenance: ${originUnverifiedCount} claim(s) bound to caller-supplied evidence (origin UNVERIFIED — the ledger proves byte stability, not the stated source)`)
+  }
+  const problems = value.verdicts.filter(verdict => verdict.status !== 'verified' || verdict.originUnverified === true)
   if (problems.length > 0) {
-    lines.push('', 'claims needing attention (visible markers kept in the report body):')
+    lines.push('', 'claims needing attention (summary markers / provenance caveats):')
     for (const verdict of problems) {
-      lines.push(`- [${verdict.status}] ${verdict.claimId}${verdict.note === undefined ? '' : ` — ${verdict.note}`}`)
+      const label = verdict.originUnverified === true ? `${verdict.status}; ⚠️ origin unverified` : verdict.status
+      lines.push(`- [${label}] ${verdict.claimId}${verdict.note === undefined ? '' : ` — ${verdict.note}`}`)
     }
   }
   return lines.join('\n')

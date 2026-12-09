@@ -116,6 +116,24 @@ describe('EvidenceLedger', () => {
     expect(await ledger.readContent('nope')).toBeUndefined()
   })
 
+  it('rejects a non-64-hex index hash before joining the object path (fail-closed)', async () => {
+    const { ledger, root } = await freshLedger()
+    await ledger.putEvidence(SAMPLE)
+    const indexPath = path.join(root, 'ledger', 'index.jsonl')
+    const original = await readFile(indexPath, 'utf8')
+    const forged = {
+      id: 'evil',
+      hash: '../../outside.txt',
+      title: 'forged',
+      origin: 'forged',
+      capturedAt: '2026-08-19T00:00:00.000Z',
+      bytes: 0,
+    }
+    await writeFile(indexPath, `${original}${JSON.stringify(forged)}\n`, 'utf8')
+    await expect(ledger.readContent('evil')).rejects.toThrow(LedgerError)
+    await expect(ledger.readContent('evil')).rejects.toThrow(/invalid content hash/u)
+  })
+
   it('keeps raw bytes readable from the object store', async () => {
     const { ledger } = await freshLedger()
     const { record } = await ledger.putEvidence(SAMPLE)

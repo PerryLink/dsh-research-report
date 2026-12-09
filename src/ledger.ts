@@ -56,6 +56,21 @@ export interface LedgerIndexLine {
   year?: string
   /** Session-event anchor, when the evidence is anchored to a session log range. */
   sessionRef?: { sessionId: string; eventRange: { start: number; end: number } }
+  /** True when the provider captured the bytes from `origin` (fetch/read). */
+  originVerified?: true
+  /** True when the caller supplied the bytes inline (origin asserted, not verified). */
+  originUnverified?: true
+}
+
+/**
+ * Normalize one index line's provenance. Exactly one marker is exposed.
+ * Lines written before provenance was recorded have neither marker; they are
+ * honestly treated as unverified (the ledger cannot substantiate their origin).
+ * @param record - the index line (or any object carrying the marker).
+ * @returns the provenance marker to surface on the read view.
+ */
+export function provenanceOf(record: Pick<LedgerIndexLine, 'originVerified'>): { originVerified?: true; originUnverified?: true } {
+  return record.originVerified === true ? { originVerified: true } : { originUnverified: true }
 }
 
 /** One line of `claims.jsonl` — the durable claim registration. */
@@ -73,6 +88,10 @@ export interface LedgerVerdictLine {
   claimId: string
   status: 'verified' | 'unverified' | 'contradicted' | 'insufficient' | 'disproven'
   note?: string
+  /** True when a bound evidence snapshot was caller-supplied (origin unverified). */
+  originUnverified?: true
+  /** Bound evidence ids whose origin is unverified. */
+  originUnverifiedEvidenceIds?: string[]
   at: string
 }
 
@@ -219,6 +238,8 @@ export class EvidenceLedger {
     journal?: string
     year?: string
     sessionRef?: { sessionId: string; eventRange: { start: number; end: number } }
+    /** True when the provider captured the content from `origin` (fetch/read). */
+    originVerified?: boolean
   }): Promise<PutOutcome> {
     return this.enqueue(async () => {
       await this.ensureLayout()
@@ -243,6 +264,7 @@ export class EvidenceLedger {
         origin: input.origin,
         capturedAt: input.capturedAt,
         bytes: Buffer.byteLength(input.content, 'utf8'),
+        ...(input.originVerified === true ? { originVerified: true as const } : { originUnverified: true as const }),
         ...(input.journal === undefined ? {} : { journal: input.journal }),
         ...(input.year === undefined ? {} : { year: input.year }),
         ...(input.sessionRef === undefined ? {} : { sessionRef: input.sessionRef }),
@@ -385,6 +407,15 @@ export class EvidenceLedger {
   async readContent(id: string): Promise<{ content: string; integrity: 'ok' | 'tampered' | 'missing' } | undefined> {
     const record = await this.getEvidence(id)
     if (record === undefined) return undefined
+    // `index.jsonl` is writable input: never let a tampered hash address a path
+    // outside `objects/` (e.g. `../../etc/passwd`). Fail closed with the
+    // offending id/value instead of reading an arbitrary file.
+    if (!/^[0-9a-f]{64}$/u.test(record.hash)) {
+      throw new LedgerError(
+        'JOURNAL_CORRUPT',
+        `evidence "${id}" has an invalid content hash ${JSON.stringify(record.hash)} in index.jsonl (expected 64 lowercase hex characters); refusing to read outside objects/`,
+      )
+    }
     let content: string
     try {
       content = await readFile(path.join(this.objectsDir, record.hash), 'utf8')

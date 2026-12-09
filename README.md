@@ -106,11 +106,12 @@ dsh plugin --profile <name> add dsh-research-report
 
 ## 核心能力
 
-`dsh-research-report` 的可信度来自三件事：证据不可变、核查可重算、缺口不隐藏。
+`dsh-research-report` 的可信度来自四件事：证据不可变、核查可重算、来源标记诚实、缺口不隐藏。
 
 - **证据账本**——内容寻址快照存储（`<ledgerRoot>/objects/<sha256>` + JSONL 日志）。同一内容只存一份；快照不可变；每次读取都重算哈希——篡改或删除会被发现，而不是被信任。
+- **证据来源溯源（诚实版）**——调用方内联提供的 `content` 记 `originUnverified`：账本只证明这段字节没变，**不证明**它来自声明的 `origin`；经 `ctx.web` 抓取或 workspace 文件读取捕获的字节记 `originVerified`。差异会写进 verdict note、附录 B 与 machine check，不会被包装成「已核实来源」。
 - **claim ↔ 证据绑定**——claim 登记时声明其依赖的证据 id；账本保存绑定关系与每一次核查结论（最新为准）。
-- **字节级核查**——claim 文本中的每个数字与引文子串都必须能在其绑定快照中字面定位。无绑定证据或无核查字面量 → `unverified`；证据存在但不足以证实或证伪声称字面量 → `insufficient`；标签在快照中对应不同数值（且声称值不存在）→ `disproven`；快照被篡改/缺失 → `contradicted`。不做语义理解、不做向量相似——只做可审计的字节核对。
+- **字节级核查**——claim 文本中的每个数字与引文子串都必须能在其绑定快照中字面定位。无绑定证据或无核查字面量 → `unverified`；证据存在但不足以证实或证伪声称字面量 → `insufficient`；标签在快照中对应不同数值（即使声称值也出现在其他标签下）→ `disproven`；快照被篡改/缺失 → `contradicted`。不做语义理解、不做向量相似——只做可审计的字节核对。
 - **可选数字核查桥**——当 claim 引用 workspace 内结构化数据集（CSV/JSON）且 `dsh-data-quality` 已挂载时，经其冻结的 `verifyCitations` 契约做容差核对；数据集不一致即证伪该 claim。
 - **DOI 证据（零网络）**——DOI 源做确定性语法校验（`10.xxxx/xxxx` 结构 + 前缀白名单 + DOI 字符集）；非法 DOI 响亮失败。可选期刊/年份元数据被接受；`requireJournalMetadata` 仅在启用时门禁学术 DOI 证据。
 - **版本化封存报告**——`<reportRoot>/<slug(topic)>/<YYYYMMDD-HHmmss>/report.md` + `manifest.json` + `verification.jsonl` + `disconfirmation.jsonl`；封印哈希 = manifest 的 SHA-256，manifest 内含报告哈希、全部证据哈希与各审计日志哈希。
@@ -124,7 +125,7 @@ dsh plugin --profile <name> add dsh-research-report
 
 ### 工具面
 
-- **`evidence_add({ origin, content?, title? })`**——登记一条证据。给 `content` 则按原文存储；不给时 URL 源经 `ctx.web` 抓取、workspace 相对路径从磁盘读取（读取绝不逃逸 workspace）。返回证据 id 与 SHA-256 哈希。
+- **`evidence_add({ origin, content?, title? })`**——登记一条证据。给 `content` 则按原文存储并标 `originUnverified`（来源字符串只是声明）；不给时 URL 源经 `ctx.web` 抓取、workspace 相对路径从磁盘读取（读取绝不逃逸 workspace），标 `originVerified`。返回证据 id、SHA-256 哈希与来源标记。
 - **`research_report({ topic, title?, sections, claims, evidenceRefs, gather?, depth?, background? })`**——组装并封存报告：校验（claim 引用不全响亮拒绝）→ 逐条核查 → 渲染带醒目标记的 `report.md` → 写 `manifest.json` → 返回封印哈希。`gather: true` 先经 `ctx.web` 做一轮检索，返回已捕获候选证据与显式缺口清单——绝不自动成稿。`background: true` 经 `ctx.jobs` 返回 `{ kind: 'background', jobId }`。
 - **`research_trail({ limit?, format? })`**——只读的 claim → 证据 → 结论轨迹：把已注册 claim 与证据、已存结论拼起来，把没有可解析证据的 claim 标为 **unbound**，列出悬空 evidence id，输出可交给审稿人的 Markdown（以及结构化行）。不新增存储、不改写结论。
 - **`ledger_query({ claimId? | evidenceId? })`**——只读查询绑定关系与核查结论；证据读取时重算哈希，篡改/丢失会显式报告。不带 id 时返回账本摘要。
@@ -188,7 +189,7 @@ dsh-research-verify --report <dir> [--seal <sha256>] [--ledger <dir>] [--format 
 - `--ledger <dir>`：证据账本根目录（`objects/<sha256>` + `index.jsonl`），用于逐 claim 字节级复检；缺省则如实跳过 claim 复检。
 - `--format`：`json`（默认）或 `sarif`（SARIF 2.1.0）。
 
-它重算 seal 哈希（`manifest.json` 的 SHA-256）、`report.md` 哈希与审计日志哈希，逐 claim 重跑字节级 + 完整性检查，任一已执行检查失败则以非零码退出。`verifySealedReport` / `buildVerificationReport` / `renderSarif` / `renderVerificationJson` 亦从包导出供库调用。
+它重算 seal 哈希（`manifest.json` 的 SHA-256）、`report.md` 哈希与审计日志哈希，逐 claim 重跑字节级 + 完整性检查，任一已执行检查失败则以非零码退出；JSON 与 SARIF 输出同时列出 `originUnverified` 证据。`verifySealedReport` / `buildVerificationReport` / `renderSarif` / `renderVerificationJson` 亦从包导出供库调用。
 
 ## 配置
 
@@ -273,6 +274,7 @@ profile patch 覆盖示例：
 ## 安全边界
 
 - **构造级防篡改**——每次快照读取都对照索引重算 SHA-256；不匹配时绑定 claim 核查为 `contradicted`，`ledger_query` 报告 `integrity: tampered`/`missing`。
+- **来源真实性边界**——内容寻址只保证「这些字节没变」，不保证「这些字节来自该 `origin`」。只有经 `ctx.web` 抓取或 workspace 文件读取捕获的内容记 `originVerified`；内联内容记 `originUnverified`，并在 verdict、附录与 machine check 中显式标注。不要在报告中把它读成「来源已核实」。
 - **workspace 限制**——本地证据读取相对 workspace 根解析并拒绝逃逸（比较前两侧都经 `path.resolve`）。
 - **配置响亮失败**——非法边界在挂载期抛错；claim 引用不全、未知证据 id、id/内容冲突在组装期抛错。
 - **不碰凭据、无隐藏网络**——URL 抓取走 `ctx.web`（provider 选择、错误分类、SSRF 策略都留在部署方的 web provider）。
@@ -287,7 +289,8 @@ profile patch 覆盖示例：
 
 ## 已知限制
 
-- **字节级而非语义级**——内置核查只做数字/引文字面定位；没有可核查字面量的转述性 claim 判 `unverified`；声称值缺失而标签对应其他数值时判 `contradicted`。这是 v1 的刻意选择（可审计优先于聪明）。
+- **字节级而非语义级**——内置核查只做数字/引文字面定位；没有可核查字面量的转述性 claim 判 `unverified`；标签在快照中对应不同数值时判 `disproven`——即使声称值也出现在别的标签下，也不会被 `verified` 短路。这是 v1 的刻意选择（可审计优先于聪明）。
+- **来源真实性不可离线重建**——`originUnverified` 的 evidence 只能证明字节自登记后未变；`originVerified` 必须在首次登记时由本插件经 `ctx.web` 抓取或从 workspace 读取。相同内容再次登记会复用既有记录（不会因为后一次是抓取就自动升级来源标记）。
 - **会话事件自适应**——插件声明了类型化的 `research-report/evidence`、`research-report/verify`、`research-report/seal` 会话事件，但 0.1.5-alpha.1 的 `Session.append` 仍不提供 `ignorable` 选项、也没有插件事件注册面，所以只有宿主 build 认识这些类型时才真正落盘（否则持久化层会在恢复时拒绝该日志）。账本日志始终是权威的持久事实源。
 - **默认 profile 不挂载 fetch provider**——官方 `dsh-base` 只挂搜索，所以配置 fetch provider 之前 URL 抓取会响亮失败（`WEB_UNAVAILABLE`/`WEB_PROVIDER_UNAVAILABLE`）；基于搜索的 `gather` 会把未捕获的来源列入缺口清单。
 - **单 workspace 作用域**——账本与报告根目录在挂载时相对 harness 工作目录解析；多 workspace 部署应在各 profile 配置绝对路径。
@@ -307,7 +310,7 @@ profile patch 覆盖示例：
 
 | 维度 | 状态 |
 | --- | --- |
-| Harness | DeepSeek Harness `dsh-v0.2.2-rc.4`（2026-11-18 已核验）。npm dev/test 线 `0.1.7-rc.2`；compat 矩阵同时钉住四条已声明 peer 线。0.1.5-alpha.1（2026-11-18 已适配）的会话信封保留 ignorable 字段但仅用于存量日志读取兼容——`Session.append` 仍无法盖章，门控行为不变。 |
+| Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4`（2026-12-05 已核验）。npm dev/test 线 `0.2.3-alpha.4`；compat 矩阵同时钉住已声明 peer 线。0.1.5-alpha.1（2026-11-18 已适配）的会话信封保留 ignorable 字段但仅用于存量日志读取兼容——`Session.append` 仍无法盖章，门控行为不变。 |
 | Node | `^22.19.0 \|\| >=24.9.0`，仅 ESM（`"type": "module"`） |
 | 平台 | 任何 DSH 可运行处（纯 host；网络只经 `ctx.web`） |
 | 模型 | 文本模型完全支持；核查是字节比对，不需要额外模型能力 |
@@ -338,8 +341,8 @@ pnpm run check:lockfile
 pnpm pack
 ```
 
-- `typecheck` 经已安装的 0.1.7-rc.2 peer 解析 `@deepseek-ai/*`；`typecheck:ci` 关闭 `skipLibCheck` 并开启 `verbatimModuleSyntax` 对照已发布类型。两者都必须保持绿。
-- 测试使用 0.1.7-rc.2 peer 的真实 `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime`；只有网络后端是注册进真实 `ctx.web` 注册表的脚本化 provider。
+- `typecheck` 经已安装的 0.2.3-alpha.4 peer 解析 `@deepseek-ai/*`；`typecheck:ci` 关闭 `skipLibCheck` 并开启 `verbatimModuleSyntax` 对照已发布类型。两者都必须保持绿。
+- 测试使用 0.2.3-alpha.4 peer 的真实 `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime`；只有网络后端是注册进真实 `ctx.web` 注册表的脚本化 provider。
 - 发布：`node scripts/release.mjs <x.y.z>`（bump、盖 CHANGELOG、重跑门禁、提交 + 打 tag；绝不 push）。
 - 配图由 [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) 程序化生成（Python + Pillow）：Pillow 画 `docs/assets/dsh-research-report-hero-{zh,en}-{light,dark}.webp`（1440×576），手写 SVG 画 `docs/assets/dsh-research-report-flow-v5-{light,dark}.svg`（1100×660），可重复执行、深浅两版与五语共用。
 

@@ -23,6 +23,8 @@ export interface SealedVerificationClaim {
   recomputed: VerdictStatus
   /** True when the recomputed status matches the recorded one. */
   match: boolean
+  /** True when at least one bound evidence snapshot has an unverified origin. */
+  originUnverified?: true
 }
 
 /** The deterministic sealed-report verification result. */
@@ -37,11 +39,15 @@ export interface SealedVerificationResult {
   journalHashesMatch: boolean
   /** Per-claim re-checks. */
   claimChecks: SealedVerificationClaim[]
+  /** Evidence ids whose bytes were captured from their origin by this package. */
+  originVerifiedEvidenceIds: string[]
+  /** Evidence ids supplied by the caller (origin asserted, not verified). */
+  originUnverifiedEvidenceIds: string[]
   /** True when the gap section (Appendix A) is present. */
   gapSectionPresent: boolean
   /** True when the disproof section (Appendix D) is present. */
   disproofSectionPresent: boolean
-  /** True when every hash check passed and the sections are present. */
+  /** True when every hash/section check passed AND every claim re-check matched. */
   ok: boolean
 }
 
@@ -99,12 +105,21 @@ export async function verifySealedReport(
   // rather than crashing.
   const claims = Array.isArray(manifest.claims) ? manifest.claims : []
   const verdicts = Array.isArray(manifest.verdicts) ? manifest.verdicts : []
+  const manifestEvidence = Array.isArray(manifest.evidence) ? manifest.evidence : []
+  const originVerifiedEvidenceIds = manifestEvidence
+    .filter(entry => entry.originVerified === true && typeof entry.id === 'string')
+    .map(entry => entry.id)
+  const originUnverifiedEvidenceIds = manifestEvidence
+    .filter(entry => entry.originVerified !== true && typeof entry.id === 'string')
+    .map(entry => entry.id)
+  const originUnverifiedSet = new Set(originUnverifiedEvidenceIds)
   const claimChecks: SealedVerificationClaim[] = []
   for (const claim of claims) {
     const recorded = verdicts.find(verdict => verdict.claimId === claim.id)?.status ?? 'unverified'
     const contents: string[] = []
     let integrityFailed = false
-    for (const evidenceId of claim.evidenceIds) {
+    const evidenceIds = Array.isArray(claim.evidenceIds) ? claim.evidenceIds : []
+    for (const evidenceId of evidenceIds) {
       const read = await deps.readEvidenceContent(evidenceId)
       if (read === undefined || read.integrity !== 'ok') {
         integrityFailed = true
@@ -113,19 +128,33 @@ export async function verifySealedReport(
       contents.push(read.content)
     }
     const recomputed: VerdictStatus = integrityFailed ? 'contradicted' : verifyClaimText(claim.text, contents).status
-    claimChecks.push({ claimId: claim.id, recorded, recomputed, match: recorded === recomputed })
+    const originUnverified = evidenceIds.some(evidenceId => originUnverifiedSet.has(evidenceId))
+    claimChecks.push({
+      claimId: claim.id,
+      recorded,
+      recomputed,
+      match: recorded === recomputed,
+      ...(originUnverified ? { originUnverified: true as const } : {}),
+    })
   }
 
   const gapSectionPresent = reportText.includes('## Appendix A: Claim verification')
   const disproofSectionPresent = reportText.includes('## Appendix D: Disconfirmation log')
   const sealHashMatches = sealHash === expectedSealHash
-  const ok = sealHashMatches && reportHashMatches && journalHashesMatch && gapSectionPresent && disproofSectionPresent
+  const ok = sealHashMatches
+    && reportHashMatches
+    && journalHashesMatch
+    && gapSectionPresent
+    && disproofSectionPresent
+    && claimChecks.every(check => check.match)
   return {
     sealHash,
     sealHashMatches,
     reportHashMatches,
     journalHashesMatch,
     claimChecks,
+    originVerifiedEvidenceIds,
+    originUnverifiedEvidenceIds,
     gapSectionPresent,
     disproofSectionPresent,
     ok,
@@ -138,14 +167,18 @@ export async function verifySealedReport(
  * @returns the machine-check markdown (no trailing newline).
  */
 export function renderMachineCheckMarkdown(result: SealedVerificationResult): string {
+  const originProvenance = result.originUnverifiedEvidenceIds.length === 0
+    ? `${result.originVerifiedEvidenceIds.length} origin-verified / 0 caller-supplied`
+    : `${result.originVerifiedEvidenceIds.length} origin-verified / ${result.originUnverifiedEvidenceIds.length} caller-supplied (origin UNVERIFIED: ${result.originUnverifiedEvidenceIds.join(', ')})`
   const lines = [
     `- Seal hash (sha256 of manifest.json): \`${result.sealHash}\` → ${result.sealHashMatches ? 'MATCH' : 'MISMATCH'}`,
     `- Report hash (sha256 of report.md): → ${result.reportHashMatches ? 'MATCH' : 'MISMATCH'}`,
     `- Audit journal hashes (verification.jsonl + disconfirmation.jsonl): → ${result.journalHashesMatch ? 'MATCH' : 'MISMATCH'}`,
+    `- Evidence origin provenance: ${originProvenance}`,
     `- Claims re-checked: ${result.claimChecks.filter(check => check.match).length}/${result.claimChecks.length} status match`,
     `- Gap section (Appendix A): ${result.gapSectionPresent ? 'present' : 'MISSING'}`,
     `- Disproof section (Appendix D): ${result.disproofSectionPresent ? 'present' : 'MISSING'}`,
-    `- Overall: ${result.ok ? 'OK' : 'FAILED'}`,
+    `- Overall: ${result.ok ? 'OK' : 'FAILED'}${result.originUnverifiedEvidenceIds.length === 0 ? '' : ' — with unverified evidence origin(s)'}`,
   ]
   const mismatches = result.claimChecks.filter(check => !check.match)
   if (mismatches.length > 0) {
@@ -153,6 +186,11 @@ export function renderMachineCheckMarkdown(result: SealedVerificationResult): st
     for (const check of mismatches) {
       lines.push(`- ${check.claimId}: recorded ${check.recorded}, recomputed ${check.recomputed}`)
     }
+  }
+  const unverifiedOriginClaims = result.claimChecks.filter(check => check.originUnverified === true)
+  if (unverifiedOriginClaims.length > 0) {
+    lines.push('', 'Claims bound to caller-supplied (origin-unverified) evidence:')
+    for (const check of unverifiedOriginClaims) lines.push(`- ${check.claimId}`)
   }
   return lines.join('\n')
 }
@@ -195,6 +233,12 @@ export interface VerificationReport {
   claimsMatched: number
   /** Per-claim re-checks. */
   claimChecks: SealedVerificationClaim[]
+  /** Evidence ids whose bytes were captured from their origin by this package. */
+  originVerifiedEvidenceIds: string[]
+  /** Evidence ids supplied by the caller (origin asserted, not verified). */
+  originUnverifiedEvidenceIds: string[]
+  /** Number of checked claims bound to at least one origin-unverified evidence item. */
+  claimsWithUnverifiedOrigin: number
   /** Whether claim re-checks ran (`rechecked`) or were skipped for missing evidence (`skipped-no-ledger`). */
   claimRecheck: 'rechecked' | 'skipped-no-ledger'
   /** True when every performed check passed. */
@@ -240,6 +284,11 @@ export function buildVerificationReport(
     claimsChecked: claimRecheck === 'rechecked' ? result.claimChecks.length : 0,
     claimsMatched: claimRecheck === 'rechecked' ? result.claimChecks.filter(check => check.match).length : 0,
     claimChecks: claimRecheck === 'rechecked' ? result.claimChecks : [],
+    originVerifiedEvidenceIds: result.originVerifiedEvidenceIds,
+    originUnverifiedEvidenceIds: result.originUnverifiedEvidenceIds,
+    claimsWithUnverifiedOrigin: claimRecheck === 'rechecked'
+      ? result.claimChecks.filter(check => check.originUnverified === true).length
+      : 0,
     claimRecheck,
     ok,
   }
@@ -259,6 +308,7 @@ const SARIF_RULES: Array<{ id: string; shortDescription: string }> = [
   { id: 'missing-gap-section', shortDescription: 'Appendix A (claim verification) is missing' },
   { id: 'missing-disproof-section', shortDescription: 'Appendix D (disconfirmation log) is missing' },
   { id: 'claim-verdict-mismatch', shortDescription: 'A claim re-check produced a different verdict than recorded' },
+  { id: 'evidence-origin-unverified', shortDescription: 'An evidence snapshot was supplied by the caller, so its origin string is asserted rather than verified' },
   { id: 'claim-recheck-skipped', shortDescription: 'Claim re-checks were skipped because no evidence root was supplied' },
 ]
 
@@ -293,6 +343,14 @@ export function renderSarif(report: VerificationReport): string {
   if (!report.disproofSectionPresent) add('missing-disproof-section', 'error', 'Appendix D (disconfirmation log) is missing from report.md', 'report.md')
   if (report.claimRecheck === 'skipped-no-ledger') {
     add('claim-recheck-skipped', 'note', 'claim re-checks skipped: no --ledger evidence root was supplied', 'manifest.json')
+  }
+  for (const evidenceId of report.originUnverifiedEvidenceIds) {
+    add(
+      'evidence-origin-unverified',
+      'note',
+      `evidence ${evidenceId}: content was supplied by the caller; the ledger proves its bytes are unchanged, not that it came from the stated origin`,
+      'manifest.json',
+    )
   }
   for (const check of report.claimChecks) {
     if (!check.match) add('claim-verdict-mismatch', 'warning', `claim ${check.claimId}: recorded ${check.recorded}, recomputed ${check.recomputed}`, 'manifest.json')

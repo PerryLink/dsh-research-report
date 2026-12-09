@@ -20,6 +20,10 @@ interface EvidenceAddSuccess {
   origin: string
   capturedAt: string
   deduplicated: boolean
+  /** True when the plugin captured the bytes from `origin` (URL fetch / file read). */
+  originVerified?: true
+  /** True when `content` was supplied inline: the origin string is asserted, not verified. */
+  originUnverified?: true
 }
 
 /** The canonical domain-failure value (capability absence still throws). */
@@ -44,6 +48,8 @@ const OUTPUT_SCHEMA = {
     origin: { type: 'string' },
     capturedAt: { type: 'string' },
     deduplicated: { type: 'boolean' },
+    originVerified: { type: 'boolean' },
+    originUnverified: { type: 'boolean' },
     error: {
       type: 'object',
       additionalProperties: false,
@@ -67,6 +73,8 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
       'Register one evidence snapshot in the verifiable research ledger (dsh-research-report).',
       '',
       'Pass `content` inline when you already hold the text; otherwise the origin is captured for you — a URL is fetched through the harness web capability (ctx.web), a workspace-relative path is read from disk. Snapshots are content-addressed and immutable: the same content is stored once, and any later byte change is detected as tampering during verification.',
+      '',
+      'Provenance is recorded honestly: content captured from the origin is marked `originVerified`; inline content is marked `originUnverified` because the ledger proves the bytes are unchanged, not that they came from the stated origin.',
       '',
       'Returns the evidence id and its SHA-256 hash. Bind the id to claims in research_report.',
     ].join('\n'),
@@ -119,7 +127,13 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
         }
         return [{
           type: 'text',
-          text: `evidence registered: ${result.evidenceId}${result.deduplicated ? ' (already stored — deduplicated)' : ''}\nsha256: ${result.hash}\norigin: ${result.origin}\nbytes: ${result.bytes}`,
+          text: [
+            `evidence registered: ${result.evidenceId}${result.deduplicated ? ' (already stored — deduplicated)' : ''}`,
+            `sha256: ${result.hash}`,
+            `origin: ${result.origin}`,
+            `provenance: ${result.originVerified === true ? 'origin verified (captured by the plugin)' : 'origin UNVERIFIED (caller-supplied content; the ledger proves byte stability only)'}`,
+            `bytes: ${result.bytes}`,
+          ].join('\n'),
         }]
       },
     },
@@ -149,6 +163,8 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
           origin: added.record.origin,
           capturedAt: added.record.capturedAt,
           deduplicated: added.deduplicated,
+          ...(added.record.originVerified === true ? { originVerified: true as const } : {}),
+          ...(added.record.originUnverified === true ? { originUnverified: true as const } : {}),
         }
       } catch (error) {
         // The web capability being absent for a URL origin is a deployment

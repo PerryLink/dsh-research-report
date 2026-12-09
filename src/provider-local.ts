@@ -28,7 +28,8 @@ import type { ResolvedConfig } from './config.ts'
 import { isDoiOrigin, validateDoi } from './doi.ts'
 import { captureSnapshot, gatherCandidates } from './gather.ts'
 import type { CaptureDeps, GatherOutcome } from './gather.ts'
-import { EvidenceLedger, LedgerError, sha256Of } from './ledger.ts'
+import { EvidenceLedger, LedgerError, provenanceOf, sha256Of } from './ledger.ts'
+import type { LedgerIndexLine, LedgerVerdictLine } from './ledger.ts'
 import { ResearchReportService } from './service.ts'
 import type {
   AddEvidenceInput,
@@ -44,6 +45,7 @@ import type {
   EvidenceView,
   LedgerSummary,
   SessionRef,
+  StoredVerdict,
 } from './service.ts'
 import { combineOutcomes, mapBridgeResults, verifyClaimText } from './verify.ts'
 import type { DataQualityBridge } from './verify.ts'
@@ -139,6 +141,47 @@ function sameEvidenceSet(a: readonly string[], b: readonly string[]): boolean {
   const sortedA = [...a].sort()
   const sortedB = [...b].sort()
   return sortedA.every((hash, index) => hash === sortedB[index])
+}
+
+/**
+ * Project one ledger index line onto the evidence read view, normalizing the
+ * provenance markers (legacy lines without one count as origin-unverified).
+ * @param record - the durable index line.
+ * @returns the record with exactly one provenance marker.
+ */
+function evidenceRecordOf(record: LedgerIndexLine): EvidenceRecord {
+  return { ...record, ...provenanceOf(record) }
+}
+
+/**
+ * Project one full verdict onto its durable journal fields (status, note, and
+ * the origin-provenance caveat). Keeps `claimId`/`at` with the caller.
+ * @param verdict - the full verification verdict.
+ * @returns the journal fields.
+ */
+function verdictFields(verdict: ClaimVerdict): Omit<LedgerVerdictLine, 'claimId' | 'at'> {
+  return {
+    status: verdict.status,
+    ...(verdict.note === undefined ? {} : { note: verdict.note }),
+    ...(verdict.originUnverified === true ? { originUnverified: true as const } : {}),
+    ...(verdict.originUnverifiedEvidenceIds === undefined ? {} : { originUnverifiedEvidenceIds: verdict.originUnverifiedEvidenceIds }),
+  }
+}
+
+/**
+ * Project one durable verdict journal line onto the claim-view verdict.
+ * @param verdict - the latest stored verdict.
+ * @returns the read view (status, note, provenance, timestamp).
+ */
+function storedVerdictOf(verdict: LedgerVerdictLine): StoredVerdict {
+  return {
+    claimId: verdict.claimId,
+    status: verdict.status,
+    ...(verdict.note === undefined ? {} : { note: verdict.note }),
+    ...(verdict.originUnverified === true ? { originUnverified: true as const } : {}),
+    ...(verdict.originUnverifiedEvidenceIds === undefined ? {} : { originUnverifiedEvidenceIds: verdict.originUnverifiedEvidenceIds }),
+    at: verdict.at,
+  }
 }
 
 /**
@@ -353,6 +396,7 @@ export class LocalResearchReportService extends ResearchReportService {
         origin: input.origin,
         content: input.content,
         capturedAt,
+        originVerified: input.originVerified === true,
         ...(input.journal === undefined ? {} : { journal: input.journal }),
         ...(input.year === undefined ? {} : { year: input.year }),
         ...(input.sessionRef === undefined ? {} : { sessionRef: input.sessionRef }),
@@ -361,18 +405,19 @@ export class LocalResearchReportService extends ResearchReportService {
       if (error instanceof LedgerError) throw new ResearchReportError('LEDGER', error.message)
       throw error
     }
+    const record = evidenceRecordOf(outcome.record)
     appendAudit(session, 'research-report/evidence', () => {
       session?.append('research-report/evidence', {
-        id: outcome.record.id,
-        hash: outcome.record.hash,
-        origin: outcome.record.origin,
-        title: outcome.record.title,
-        capturedAt: outcome.record.capturedAt,
-        bytes: outcome.record.bytes,
+        id: record.id,
+        hash: record.hash,
+        origin: record.origin,
+        title: record.title,
+        capturedAt: record.capturedAt,
+        bytes: record.bytes,
         deduplicated: !outcome.created,
       })
     })
-    return { record: outcome.record, deduplicated: !outcome.created }
+    return { record, deduplicated: !outcome.created }
   }
 
   /**
@@ -399,7 +444,10 @@ export class LocalResearchReportService extends ResearchReportService {
       )
     }
     const snapshot = await captureSnapshot(this.captureDeps(session), origin, signal)
-    return this.addEvidence({ title: title ?? snapshot.origin, origin: snapshot.origin, content: snapshot.content }, session)
+    return this.addEvidence(
+      { title: title ?? snapshot.origin, origin: snapshot.origin, content: snapshot.content, originVerified: true },
+      session,
+    )
   }
 
   /**
@@ -413,7 +461,7 @@ export class LocalResearchReportService extends ResearchReportService {
    */
   async gather(topic: string, depth: 'quick' | 'standard' | 'deep', signal?: AbortSignal, session?: Session): Promise<GatherOutcome> {
     return gatherCandidates(this.captureDeps(session), topic, depth, signal, async (input) => {
-      const { record } = await this.addEvidence(input, session)
+      const { record } = await this.addEvidence({ ...input, originVerified: true }, session)
       return record
     })
   }
@@ -435,8 +483,7 @@ export class LocalResearchReportService extends ResearchReportService {
     await this.ledger.recordVerdict(
       {
         claimId,
-        status: verdict.status,
-        ...(verdict.note === undefined ? {} : { note: verdict.note }),
+        ...verdictFields(verdict),
       },
       new Date().toISOString(),
     )
@@ -462,10 +509,14 @@ export class LocalResearchReportService extends ResearchReportService {
     const contents: string[] = []
     const broken: string[] = []
     const sessionAnchored: string[] = []
+    const originUnverifiedIds: string[] = []
     for (const evidenceId of claim.evidenceIds) {
       const record = await this.ledger.getEvidence(evidenceId)
       if (record?.sessionRef !== undefined) {
         sessionAnchored.push(`${evidenceId} → session ${record.sessionRef.sessionId} [${record.sessionRef.eventRange.start}-${record.sessionRef.eventRange.end}]`)
+      }
+      if (record !== undefined && record.originVerified !== true && !originUnverifiedIds.includes(evidenceId)) {
+        originUnverifiedIds.push(evidenceId)
       }
       const read = await this.ledger.readContent(evidenceId)
       if (read === undefined) {
@@ -517,7 +568,17 @@ export class LocalResearchReportService extends ResearchReportService {
       }
     }
     const combined = combineOutcomes(byte, bridge)
-    return { claimId: claim.id, status: combined.status, note: combined.note }
+    const provenanceNote = originUnverifiedIds.length === 0
+      ? ''
+      : ` | origin unverified: ${originUnverifiedIds.join(', ')} (content supplied by the caller; the ledger proves these bytes are unchanged, not that they came from the stated origin)`
+    return {
+      claimId: claim.id,
+      status: combined.status,
+      note: `${combined.note}${provenanceNote}`,
+      ...(originUnverifiedIds.length === 0
+        ? {}
+        : { originUnverified: true as const, originUnverifiedEvidenceIds: originUnverifiedIds }),
+    }
   }
 
   /**
@@ -580,7 +641,7 @@ export class LocalResearchReportService extends ResearchReportService {
         // Tampered/missing object: verification over the current bytes will
         // produce the contradicted verdict; the index keeps the original hash.
       }
-      records.push(existing)
+      records.push(evidenceRecordOf(existing))
     }
 
     await this.ledger.registerClaims(
@@ -623,6 +684,14 @@ export class LocalResearchReportService extends ResearchReportService {
       const prior = priorByClaim.get(claim.id)
       const drifted = prior !== undefined && prior.status === 'verified' && fresh.status !== 'verified'
       const priorDisproof = priorDisproofs.get(claimHash)
+      const provenance = fresh.originUnverified === true
+        ? {
+          originUnverified: true as const,
+          ...(fresh.originUnverifiedEvidenceIds === undefined
+            ? {}
+            : { originUnverifiedEvidenceIds: fresh.originUnverifiedEvidenceIds }),
+        }
+        : {}
 
       // Negative knowledge: the same claim text was previously disproven and
       // its bound evidence has not changed — block re-reporting it as verified.
@@ -632,9 +701,15 @@ export class LocalResearchReportService extends ResearchReportService {
           claimId: claim.id,
           status: 'disproven',
           note: `previously disproven against unchanged evidence: ${priorDisproof.note}`,
+          ...provenance,
         }
       } else if (drifted) {
-        final = { claimId: claim.id, status: 'contradicted', note: `drift from prior verified verdict: ${fresh.note}` }
+        final = {
+          claimId: claim.id,
+          status: 'contradicted',
+          note: `drift from prior verified verdict: ${fresh.note}`,
+          ...provenance,
+        }
       } else {
         final = fresh
       }
@@ -644,7 +719,7 @@ export class LocalResearchReportService extends ResearchReportService {
         driftedClaims.push(claim.id)
       }
       await this.ledger.recordVerdict(
-        { claimId: final.claimId, status: final.status, ...(final.note === undefined ? {} : { note: final.note }) },
+        { claimId: final.claimId, ...verdictFields(final) },
         generatedAt,
       )
       appendAudit(context?.session, 'research-report/verify', () => {
@@ -665,6 +740,7 @@ export class LocalResearchReportService extends ResearchReportService {
         priorStatus: prior?.status ?? null,
         drifted,
         ...(sessionRefs.length === 0 ? {} : { sessionRefs }),
+        ...provenance,
       })
 
       // Record negative knowledge whenever the re-audit explicitly falsifies
@@ -858,7 +934,7 @@ export class LocalResearchReportService extends ResearchReportService {
     if (record === undefined) return undefined
     const read = await this.ledger.readContent(evidenceId)
     const integrity: EvidenceIntegrity = read === undefined ? 'missing' : read.integrity
-    return { ...record, integrity }
+    return { ...evidenceRecordOf(record), integrity }
   }
 
   /**
@@ -886,14 +962,7 @@ export class LocalResearchReportService extends ResearchReportService {
       ...(claim.dataset === undefined ? {} : { dataset: claim.dataset }),
       ...(verdict === undefined
         ? {}
-        : {
-          verdict: {
-            claimId: verdict.claimId,
-            status: verdict.status,
-            ...(verdict.note === undefined ? {} : { note: verdict.note }),
-            at: verdict.at,
-          },
-        }),
+        : { verdict: storedVerdictOf(verdict) }),
     }
   }
 
@@ -906,7 +975,7 @@ export class LocalResearchReportService extends ResearchReportService {
     const views: EvidenceView[] = []
     for (const record of records) {
       const read = await this.ledger.readContent(record.id)
-      views.push({ ...record, integrity: read === undefined ? 'missing' : read.integrity })
+      views.push({ ...evidenceRecordOf(record), integrity: read === undefined ? 'missing' : read.integrity })
     }
     return views
   }
@@ -927,14 +996,7 @@ export class LocalResearchReportService extends ResearchReportService {
         ...(claim.dataset === undefined ? {} : { dataset: claim.dataset }),
         ...(verdict === undefined
           ? {}
-          : {
-            verdict: {
-              claimId: verdict.claimId,
-              status: verdict.status,
-              ...(verdict.note === undefined ? {} : { note: verdict.note }),
-              at: verdict.at,
-            },
-          }),
+          : { verdict: storedVerdictOf(verdict) }),
       }
     })
   }

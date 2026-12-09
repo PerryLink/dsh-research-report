@@ -6,13 +6,16 @@
  * @module dsh-research-report/test/verifier.spec
  */
 
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { executeTool, mountBase, mountPlugin, unmountBase, type BaseHarness } from './harness.ts'
 import type { LocalResearchReportService } from '../src/provider-local.ts'
 import type { EvidenceAddValue } from '../src/tools/evidence-add.ts'
 import type { ResearchReportValue } from '../src/tools/research-report.ts'
+import type { ReportManifest } from '../src/assemble.ts'
+import { sha256Of } from '../src/ledger.ts'
+import { renderMachineCheckMarkdown } from '../src/verify-sealed.ts'
 
 const fibers: Array<{ dispose(): Promise<void> }> = []
 const bases: BaseHarness[] = []
@@ -73,6 +76,33 @@ describe('verifySealedReport (deterministic fallback)', () => {
     const result = await service.verifySealedReport(reportDir, sealHash)
     expect(result.ok).toBe(false)
     expect(result.sealHashMatches).toBe(false)
+  })
+
+  it('fails ok when a recorded verdict no longer matches the claim re-check', async () => {
+    const base = await mountBase('verifier-claim-mismatch')
+    bases.push(base)
+    fibers.push(await mountPlugin(base))
+    const { reportDir } = await sealReport(base)
+
+    // Rewrite only the recorded verdict and recompute the seal, so every hash
+    // still matches and the claim re-check is the sole failing check. Before
+    // the fix, `ok` ignored claimChecks and printed "Overall: OK" here.
+    const manifestPath = path.join(reportDir, 'manifest.json')
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as ReportManifest
+    manifest.verdicts = [{ claimId: 'c1', status: 'unverified', note: 'recorded as unverified' }]
+    const manifestText = `${JSON.stringify(manifest, null, 2)}\n`
+    await writeFile(manifestPath, manifestText, 'utf8')
+
+    const service = base.ctx.get('researchReport') as LocalResearchReportService
+    const result = await service.verifySealedReport(reportDir, sha256Of(manifestText))
+    expect(result.sealHashMatches).toBe(true)
+    expect(result.reportHashMatches).toBe(true)
+    expect(result.journalHashesMatch).toBe(true)
+    expect(result.claimChecks[0]).toMatchObject({ recorded: 'unverified', recomputed: 'verified', match: false })
+    expect(result.ok).toBe(false)
+    const note = renderMachineCheckMarkdown(result)
+    expect(note).toContain('Claims re-checked: 0/1 status match')
+    expect(note).toContain('Overall: FAILED')
   })
 })
 

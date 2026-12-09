@@ -87,6 +87,15 @@ export interface ClaimVerdict {
   status: VerdictStatus
   /** Human-readable evidence note (missing citations, contradiction detail, …). */
   note?: string
+  /**
+   * True when at least one bound evidence snapshot was supplied by the caller
+   * (`content` inline) instead of being captured from its origin by this
+   * package. The verdict's byte check still ran, but the origin binding is
+   * asserted, not verified.
+   */
+  originUnverified?: true
+  /** Bound evidence ids whose origin is unverified (empty/absent when all origins were captured). */
+  originUnverifiedEvidenceIds?: string[]
 }
 
 /**
@@ -151,6 +160,13 @@ export interface AddEvidenceInput {
   year?: string
   /** Session-event anchor (optional): the session log range that is the authoritative source. */
   sessionRef?: SessionRef
+  /**
+   * Internal provenance marker (not exposed as a model tool parameter): true
+   * when this package captured `content` from `origin` (ctx.web fetch or
+   * workspace file read). Omitted/false means the caller supplied the bytes,
+   * so the origin string is asserted rather than verified.
+   */
+  originVerified?: boolean
 }
 
 /**
@@ -187,6 +203,18 @@ export interface EvidenceRecord {
   year?: string
   /** Session-event anchor, when the evidence is anchored to a session log range. */
   sessionRef?: SessionRef
+  /**
+   * True when this package captured the bytes from `origin` itself (URL fetch
+   * through ctx.web, or a workspace file read). Mutually exclusive with
+   * {@link originUnverified}.
+   */
+  originVerified?: true
+  /**
+   * True when the caller supplied `content` inline. The content-addressed
+   * ledger proves these bytes have not changed; it does NOT prove they came
+   * from `origin`.
+   */
+  originUnverified?: true
 }
 
 /** Integrity state of a stored snapshot, recomputed on every read. */

@@ -86,6 +86,31 @@ describe('verifyClaimText', () => {
     const outcome = verifyClaimText('同比增长率为 11.3%', evidence)
     expect(outcome.status).toBe('verified')
   })
+
+  it('does not verify a number that only occurs under another label (audit BUG-1)', () => {
+    const outcome = verifyClaimText('毛利率为 42%', ['毛利率 17%，净利率 42%'])
+    expect(outcome.status).toBe('disproven')
+    expect(outcome.status).not.toBe('verified')
+    expect(outcome.contradictions[0]).toContain('毛利率')
+    expect(outcome.contradictions[0]).toContain('17')
+    expect(outcome.note).toContain('disproves the claim')
+  })
+
+  it('still verifies a label whose snapshot value matches', () => {
+    const outcome = verifyClaimText('毛利率为 42%', ['毛利率为 42%，净利率为 17%'])
+    expect(outcome.status).toBe('verified')
+  })
+
+  it('does not contradict when the number merely occurs in unrelated context', () => {
+    const outcome = verifyClaimText('营收为 5 亿元', ['2023 年出口 5 批'])
+    expect(outcome.status).toBe('verified')
+    expect(outcome.contradictions).toHaveLength(0)
+  })
+
+  it('accepts one matching occurrence among repeated labels with different values', () => {
+    const outcome = verifyClaimText('毛利率为 42%', ['2024 年毛利率为 17%；2025 年毛利率为 42%'])
+    expect(outcome.status).toBe('verified')
+  })
 })
 
 describe('mapBridgeResults', () => {

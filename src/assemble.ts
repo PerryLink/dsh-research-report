@@ -176,6 +176,12 @@ function statusMark(status: ClaimVerdict['status']): string {
   }
 }
 
+/** The appendix verdict mark, with an explicit provenance caveat when needed. */
+function verdictMark(verdict: ClaimVerdict): string {
+  const mark = statusMark(verdict.status)
+  return verdict.originUnverified === true ? `${mark} (⚠️ origin unverified)` : mark
+}
+
 /** Escape a table cell. */
 function cell(text: string): string {
   return text.replace(/\|/gu, '\\|').replace(/\r?\n/gu, ' ')
@@ -194,6 +200,9 @@ export function renderReportMarkdown(plan: ReportPlan): string {
   const claimById = new Map(plan.request.claims.map(claim => [claim.id, claim]))
   const counts = { verified: 0, unverified: 0, contradicted: 0, insufficient: 0, disproven: 0 }
   for (const verdict of plan.verdicts) counts[verdict.status] += 1
+  const originVerifiedCount = plan.evidence.filter(record => record.originVerified === true).length
+  const originUnverifiedCount = plan.evidence.length - originVerifiedCount
+  const originUnverifiedClaims = plan.verdicts.filter(verdict => verdict.originUnverified === true).length
 
   const lines: string[] = [
     `# ${plan.request.title}`,
@@ -203,8 +212,17 @@ export function renderReportMarkdown(plan: ReportPlan): string {
     `- Claims: ${counts.verified} verified / ${counts.unverified} unverified / ${counts.contradicted} contradicted / ${counts.insufficient} insufficient / ${counts.disproven} disproven`,
     `- Drift: ${plan.driftCount} claim(s) drifted from a prior verified verdict`,
     `- Generator: dsh-research-report ${plan.pluginVersion}`,
-    '',
   ]
+  if (plan.evidence.length > 0) {
+    const provenance = originUnverifiedCount === 0
+      ? `${originVerifiedCount} origin-verified / 0 caller-supplied`
+      : `${originVerifiedCount} origin-verified / ${originUnverifiedCount} caller-supplied (origin UNVERIFIED — the ledger proves byte stability, not the origin)`
+    lines.push(`- Evidence provenance: ${provenance}`)
+  }
+  if (originUnverifiedClaims > 0) {
+    lines.push(`- Origin-unverified claims: ${originUnverifiedClaims} (byte-level check only; their evidence content was caller-supplied)`)
+  }
+  lines.push('')
 
   for (const section of plan.request.sections) {
     lines.push(`## ${section.heading}`, '')
@@ -229,7 +247,7 @@ export function renderReportMarkdown(plan: ReportPlan): string {
     for (const verdict of plan.verdicts) {
       const claim = claimById.get(verdict.claimId)
       lines.push(
-        `| ${cell(verdict.claimId)} | ${statusMark(verdict.status)} | ${cell((claim?.evidenceIds ?? []).join(', '))} | ${cell(verdict.note ?? '')} |`,
+        `| ${cell(verdict.claimId)} | ${verdictMark(verdict)} | ${cell((claim?.evidenceIds ?? []).join(', '))} | ${cell(verdict.note ?? '')} |`,
       )
     }
     lines.push('')
@@ -239,12 +257,13 @@ export function renderReportMarkdown(plan: ReportPlan): string {
   if (plan.evidence.length === 0) {
     lines.push('No evidence was bound.', '')
   } else {
-    lines.push('| Id | Title | Origin | SHA-256 | Captured | Session anchor |', '|---|---|---|---|---|---|')
+    lines.push('| Id | Title | Origin | SHA-256 | Captured | Session anchor | Provenance |', '|---|---|---|---|---|---|---|')
     for (const record of plan.evidence) {
       const anchor = record.sessionRef === undefined
         ? ''
         : `session ${record.sessionRef.sessionId} [${record.sessionRef.eventRange.start}-${record.sessionRef.eventRange.end}]`
-      lines.push(`| ${cell(record.id)} | ${cell(record.title)} | ${cell(record.origin)} | \`${record.hash}\` | ${record.capturedAt} | ${cell(anchor)} |`)
+      const provenance = record.originVerified === true ? '✅ origin verified' : '⚠️ origin UNVERIFIED'
+      lines.push(`| ${cell(record.id)} | ${cell(record.title)} | ${cell(record.origin)} | \`${record.hash}\` | ${record.capturedAt} | ${cell(anchor)} | ${provenance} |`)
     }
     lines.push('')
   }
@@ -266,7 +285,7 @@ export function renderReportMarkdown(plan: ReportPlan): string {
     lines.push('| Claim | Verdict | Evidence | Note |', '|---|---|---|---|')
     for (const verdict of falsified) {
       const claim = claimById.get(verdict.claimId)
-      lines.push(`| ${cell(verdict.claimId)} | ${statusMark(verdict.status)} | ${cell((claim?.evidenceIds ?? []).join(', '))} | ${cell(verdict.note ?? '')} |`)
+      lines.push(`| ${cell(verdict.claimId)} | ${verdictMark(verdict)} | ${cell((claim?.evidenceIds ?? []).join(', '))} | ${cell(verdict.note ?? '')} |`)
     }
     lines.push('')
   }
@@ -292,6 +311,10 @@ export interface ReportManifest {
     capturedAt: string
     bytes: number
     sessionRef?: { sessionId: string; eventRange: { start: number; end: number } }
+    /** True when the package captured the bytes from `origin` (fetch/read). */
+    originVerified?: true
+    /** True when the caller supplied `content` inline (origin asserted, not verified). */
+    originUnverified?: true
   }>
   claims: Array<{ id: string; text: string; evidenceIds: string[] }>
   verdicts: ClaimVerdict[]
@@ -321,6 +344,10 @@ export interface VerificationEntry {
   drifted: boolean
   /** Session-event anchors of the bound evidence, when any. */
   sessionRefs?: Array<{ evidenceId: string; sessionId: string; eventRange: { start: number; end: number } }>
+  /** True when a bound evidence snapshot was caller-supplied (origin unverified). */
+  originUnverified?: true
+  /** Bound evidence ids whose origin is unverified. */
+  originUnverifiedEvidenceIds?: string[]
 }
 
 /** One line of `disconfirmation.jsonl` — a falsified claim. */
@@ -367,6 +394,8 @@ export function buildManifest(plan: ReportPlan, reportSha256: string): ReportMan
       capturedAt: record.capturedAt,
       bytes: record.bytes,
       ...(record.sessionRef === undefined ? {} : { sessionRef: record.sessionRef }),
+      ...(record.originVerified === true ? { originVerified: true as const } : {}),
+      ...(record.originUnverified === true ? { originUnverified: true as const } : {}),
     })),
     claims: plan.request.claims.map(claim => ({ id: claim.id, text: claim.text, evidenceIds: claim.evidenceIds })),
     verdicts: plan.verdicts,

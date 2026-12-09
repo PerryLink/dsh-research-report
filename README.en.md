@@ -102,11 +102,12 @@ Every PerryLink plugin is listed in the built-in DSH Desktop market: **Market �
 
 ## Core capabilities
 
-Three things carry the trust: evidence is immutable, checks are recomputable, and gaps are never hidden.
+Four things carry the trust: evidence is immutable, checks are recomputable, provenance is labelled honestly, and gaps are never hidden.
 
 - **Evidence ledger** — a content-addressed snapshot store (`<ledgerRoot>/objects/<sha256>` + JSONL journals). The same content is stored exactly once; snapshots are immutable; every read recomputes the hash, so tampering or deletion is detected instead of trusted.
+- **Honest provenance** — caller-supplied `content` is recorded as `originUnverified`: the ledger proves those bytes have not changed, **not** that they came from the stated `origin`. Bytes captured by this package (a `ctx.web` fetch or a workspace file read) are recorded as `originVerified`. The difference appears in the verdict note, Appendix B, and the machine check — never relabelled as a verified source.
 - **Claim ↔ evidence binding** — claims register with the evidence ids they rely on; the ledger keeps the binding and every verification verdict (latest wins).
-- **Byte-level verification** — every number and quoted span in a claim must be locatable verbatim in the bound snapshots. No bound evidence, or no checkable literal, marks the claim `unverified`; bound evidence that cannot confirm or deny the claimed literals marks it `insufficient`; a label whose snapshot value differs (the claimed value absent) marks it `disproven`; tampered/missing snapshots mark it `contradicted`. No semantics, no embeddings — auditable byte checks.
+- **Byte-level verification** — every number and quoted span in a claim must be locatable verbatim in the bound snapshots. No bound evidence, or no checkable literal, marks the claim `unverified`; bound evidence that cannot confirm or deny the claimed literals marks it `insufficient`; a label whose snapshot value differs marks it `disproven` — even when the claimed value also occurs elsewhere under another label; tampered/missing snapshots mark it `contradicted`. No semantics, no embeddings — auditable byte checks.
 - **Optional numeric bridge** — when a claim cites a structured workspace dataset (CSV/JSON) and `dsh-data-quality` is mounted, citations are cross-checked with tolerances through its frozen `verifyCitations` contract; a dataset mismatch disproves the claim.
 - **DOI evidence (zero network)** — DOI origins are validated deterministically (`10.xxxx/xxxx` structure, a prefix whitelist, and a DOI character set); invalid DOIs fail loud. Optional journal/year metadata is accepted, and `requireJournalMetadata` gates academic DOI evidence only when enabled.
 - **Versioned sealed reports** — `<reportRoot>/<slug(topic)>/<YYYYMMDD-HHmmss>/report.md` + `manifest.json` + `verification.jsonl` + `disconfirmation.jsonl`; the seal hash is the SHA-256 of the manifest, which itself carries the report hash, every evidence hash, and the hash of each audit journal.
@@ -120,7 +121,7 @@ Three things carry the trust: evidence is immutable, checks are recomputable, an
 
 ### Tool surface
 
-- **`evidence_add({ origin, content?, title? })`** — register one evidence snapshot. With `content` the text is stored verbatim; without it a URL origin is fetched through `ctx.web` and a workspace-relative path is read from disk (reads never escape the workspace). Returns the evidence id and SHA-256 hash.
+- **`evidence_add({ origin, content?, title? })`** — register one evidence snapshot. With `content` the text is stored verbatim and marked `originUnverified` (the origin is an assertion); without it a URL origin is fetched through `ctx.web` and a workspace-relative path is read from disk (reads never escape the workspace), marked `originVerified`. Returns the evidence id, SHA-256 hash, and provenance marker.
 - **`research_report({ topic, title?, sections, claims, evidenceRefs, gather?, depth?, background? })`** — assemble and seal a report: validate (unregistered claim references are rejected loudly), verify every claim, render `report.md` with visible markers, write `manifest.json`, and return the seal hash. `gather: true` runs ONE search round over `ctx.web` and returns captured candidate evidence plus an explicit gap list — it never auto-assembles. `background: true` returns `{ kind: 'background', jobId }` over `ctx.jobs`.
 - **`research_trail({ limit?, format? })`** — read-only claim → evidence → verdict trail: joins registered claims with their evidence and stored verdicts, marks claims with no resolvable evidence as **unbound**, lists dangling evidence ids, and returns Markdown for a reviewer plus structured rows. No new storage, no verdict changes.
 - **`ledger_query({ claimId? | evidenceId? })`** — read-only binding/verdict queries; evidence is re-hashed on read so a tampered or missing snapshot is reported explicitly. With no id, returns a ledger summary.
@@ -188,7 +189,7 @@ dsh-research-verify --report <dir> [--seal <sha256>] [--ledger <dir>] [--format 
 - `--ledger <dir>` — the evidence ledger root (`objects/<sha256>` + `index.jsonl`) enabling per-claim byte-level re-checks. Omitted = claim re-checks are skipped honestly.
 - `--format` — `json` (default) or `sarif` (SARIF 2.1.0).
 
-It recomputes the seal hash (SHA-256 of `manifest.json`), the `report.md` hash, and the audit-journal hashes, re-runs the byte-level + integrity check for every claim, and exits non-zero when any performed check fails. The same `verifySealedReport` / `buildVerificationReport` / `renderSarif` / `renderVerificationJson` functions are exported from the package for library use.
+It recomputes the seal hash (SHA-256 of `manifest.json`), the `report.md` hash, and the audit-journal hashes, re-runs the byte-level + integrity check for every claim, and exits non-zero when any performed check fails; the JSON and SARIF outputs also list `originUnverified` evidence. The same `verifySealedReport` / `buildVerificationReport` / `renderSarif` / `renderVerificationJson` functions are exported from the package for library use.
 
 ## Configuration
 
@@ -273,6 +274,7 @@ That is the byte-level design at work: the built-in check locates number and quo
 ## Security boundaries
 
 - **Tamper-evidence by construction** — every snapshot read recomputes SHA-256 against the index; a mismatch verifies the bound claims `contradicted` and `ledger_query` reports `integrity: tampered`/`missing`.
+- **Provenance boundary** — content addressing proves "these bytes did not change", not "these bytes came from this `origin`". Only bytes captured by this package (ctx.web fetch or workspace read) are `originVerified`; inline content is `originUnverified` and is labelled as such in the verdict, appendix, and machine check. Do not read it as a verified source.
 - **Workspace confinement** — local evidence reads resolve against the workspace root and refuse escapes (both sides are `path.resolve`d before comparison).
 - **Fail-loud configuration** — invalid bounds throw at mount; unregistered claim references, unknown evidence ids, and id/content conflicts throw at assemble.
 - **No credential handling, no hidden network** — URL capture rides `ctx.web` (provider selection, error taxonomy, and any SSRF policy stay with the deployment's web providers).
@@ -287,7 +289,8 @@ That is the byte-level design at work: the built-in check locates number and quo
 
 ## Known limitations
 
-- **Byte-level, not semantic** — the built-in check locates number/quote literals verbatim; paraphrased claims without a checkable literal verify as `unverified`, and a true claim whose number is absent while its label appears with a different value reads `contradicted`. This is a deliberate v1 choice (auditable beats clever).
+- **Byte-level, not semantic** — the built-in check locates number/quote literals verbatim; paraphrased claims without a checkable literal verify as `unverified`, and a label whose snapshot value differs reads `disproven` — even when the claimed number also appears under another label, presence alone no longer short-circuits to `verified`. This is a deliberate v1 choice (auditable beats clever).
+- **Origin truth cannot be reconstructed offline** — `originUnverified` evidence proves only that its bytes are unchanged. `originVerified` must be established at first registration by a ctx.web fetch or workspace read; registering identical content again reuses the existing record (a later capture does not silently upgrade the provenance marker).
 - **Session events are adaptive** — the plugin declares typed `research-report/evidence`, `research-report/verify`, and `research-report/seal` session events, but the 0.1.5-alpha.1 `Session.append` still exposes no `ignorable` option and no plugin event-registration surface, so appends activate only when the host build knows the types (otherwise the persistence layer would refuse the log on restore). The ledger journals are always the durable source of truth.
 - **Default profiles mount no fetch provider** — the shipped `dsh-base` mounts search only, so URL capture fails loud (`WEB_UNAVAILABLE`/`WEB_PROVIDER_UNAVAILABLE`) until a fetch provider is configured; search-based `gather` lists uncaptured sources in the gap list.
 - **Single-workspace scope** — ledger and report roots resolve against the harness working directory at mount; multi-workspace deployments should configure absolute roots per profile.
@@ -307,7 +310,7 @@ This plugin does not contend structurally for another plugin's resources:
 
 | Surface | Status |
 | --- | --- |
-| Harness | DeepSeek Harness `dsh-v0.2.2-rc.4` (verified 2026-11-18). npm dev/test line `0.1.7-rc.2`; the compat matrix pins all four declared peer lines. On 0.1.5-alpha.1 (adapted 2026-11-18) the session envelope keeps its ignorable field for stored-log read compatibility only — `Session.append` still cannot stamp it, so audit-gate behavior is unchanged. |
+| Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4` (verified 2026-12-05). npm dev/test line `0.2.3-alpha.4`; the compat matrix pins the declared peer lines. On 0.1.5-alpha.1 (adapted 2026-11-18) the session envelope keeps its ignorable field for stored-log read compatibility only — `Session.append` still cannot stamp it, so audit-gate behavior is unchanged. |
 | Node | `^22.19.0 \|\| >=24.9.0`, ESM only (`"type": "module"`) |
 | Platforms | Anywhere DSH runs (pure host; the network is reached through `ctx.web` only) |
 | Model | Text models fully supported; verification is byte comparison, no extra model capability required |
@@ -338,8 +341,8 @@ pnpm run check:lockfile
 pnpm pack
 ```
 
-- `typecheck` resolves `@deepseek-ai/*` through the installed 0.1.7-rc.2 peers; `typecheck:ci` clears `skipLibCheck` and enables `verbatimModuleSyntax` against the published types. Both must stay green.
-- Tests use the real `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` from the 0.1.7-rc.2 peers; only network backends are scripted providers registered through the real `ctx.web` registries.
+- `typecheck` resolves `@deepseek-ai/*` through the installed 0.2.3-alpha.4 peers; `typecheck:ci` clears `skipLibCheck` and enables `verbatimModuleSyntax` against the published types. Both must stay green.
+- Tests use the real `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` from the 0.2.3-alpha.4 peers; only network backends are scripted providers registered through the real `ctx.web` registries.
 - Release: `node scripts/release.mjs <x.y.z>` (bumps, stamps CHANGELOG, re-runs the gate, commits + tags; never pushes).
 - README images are generated programmatically by [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Python + Pillow): the raster banner is `docs/assets/dsh-research-report-hero-{zh,en}-{light,dark}.webp` (1440×576) and the hand-written structure diagram is `docs/assets/dsh-research-report-flow-v5-{light,dark}.svg` (1100×660), safe to re-run, shared by all five languages.
 

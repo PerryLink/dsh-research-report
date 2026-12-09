@@ -74,6 +74,8 @@ describe('buildVerificationReport', () => {
       reportHashMatches: true,
       journalHashesMatch: true,
       claimChecks: [{ claimId: 'claim-1', recorded: 'verified', recomputed: 'contradicted', match: false }],
+      originVerifiedEvidenceIds: [],
+      originUnverifiedEvidenceIds: [],
       gapSectionPresent: true,
       disproofSectionPresent: true,
       ok: true,
