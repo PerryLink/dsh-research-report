@@ -40,7 +40,12 @@ const configRequire = createRequire(resolve(import.meta.dirname, '../package.jso
  */
 function createSession(ctx, id) {
   const sessionId = SessionId(id)
-  const data = new ArraySessionData(checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot'))
+  // 0.2.3-alpha.4 -> 0.3.0-alpha.1: array session data binds the `sessionData`
+  // service it is constructed with (the cordis.yml row provides it on this ctx).
+  const data = new ArraySessionData(
+    checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot'),
+    /** @type {any} */ (ctx.sessionData),
+  )
   const session = ctx.sessions.prepare(data, { mode: 'create' })
   ctx.effect(function* () {
     yield ctx.sessions.enter(session)

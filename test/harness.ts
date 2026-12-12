@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { buildSessionHeader, checkSessionLog, SessionId, type Session } from '@deepseek-ai/dsh-session'
 import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -43,7 +44,12 @@ export interface BaseHarness {
  */
 export function createSession(ctx: Context, id: string): Session {
   const sessionId = SessionId(id)
-  const data = new ArraySessionData(checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot'))
+  // 0.2.3-alpha.4 -> 0.3.0-alpha.1: array session data binds the `sessionData`
+  // service it is constructed with.
+  const data = new ArraySessionData(
+    checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot'),
+    ctx.sessionData,
+  )
   const session = ctx.sessions.prepare(data, { mode: 'create' })
   ctx.effect(function* () {
     yield ctx.sessions.enter(session)
@@ -62,6 +68,8 @@ export function createSession(ctx: Context, id: string): Session {
  */
 export async function mountBase(sessionId = 'rr-harness', options: { jobs?: boolean } = {}): Promise<BaseHarness> {
   const ctx = new Context()
+  // 0.3.0-alpha.1: the projection registry injects the sessionData service.
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionStore)
   // 0.2.3: SystemPrompt injects the projection registry, so it must be mounted
   // before the prompt service whose sections the plugin registers.
