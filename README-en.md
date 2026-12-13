@@ -7,7 +7,7 @@
 
 # dsh-research-report
 
-Current version `0.4.10`.
+Current version `0.4.11`.
 
 **Ship a report whose every claim anyone can re-check offline on their own machine — change one byte and the seal hash stops matching.**
 
@@ -129,9 +129,9 @@ Four things carry the trust: evidence is immutable, checks are recomputable, pro
 
 ### Examples
 
-![dsh-research-report: real terminal run](https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-demo.gif)
+![dsh-research-report: illustrative terminal-output render](https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-demo.gif)
 
-*Animated replay of a real run recorded in this repository.*
+*Illustrative mockup: animated frames rendered from the real command output in this repository (not a screenshot).*
 
 These are the plugin's real entry points; install once, then call one.
 
