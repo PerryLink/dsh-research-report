@@ -6,6 +6,8 @@
 
 # dsh-research-report
 
+Versión actual `0.4.12`.
+
 **Entrega un informe cuyas conclusiones cualquiera puede reverificar sin conexión en su propia máquina: cambia un byte y el hash del sello deja de coincidir.**
 
 Motor de informes de investigación verificables para DeepSeek Harness: cada claim se vincula a instantáneas de evidencia inmutables, los números y las citas se comprueban byte a byte, y el resultado se sella en un directorio de informe versionado cuyo sello es el SHA-256 de, `manifest.json`.

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Docs: the Spanish, Portuguese and Hindi READMEs now carry the "current version" line (`0.4.12`), matching the Chinese and English editions and `package.json`. No code/API change.
+
 ## [0.4.12] - 2026-12-13
 
 ### Changed
