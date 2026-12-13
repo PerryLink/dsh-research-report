@@ -32,10 +32,10 @@
     "CHANGELOG.md",
     "THIRD_PARTY_NOTICES.md",
     "README.md",
-    "README.en.md",
-    "README.es.md",
-    "README.pt.md",
-    "README.hi.md",
+    "README-en.md",
+    "README-es.md",
+    "README-pt.md",
+    "README-hi.md",
     "docs/assets/*",
     "LICENSE",
     "locale/*.json",
@@ -187,6 +187,6 @@
     "url": "https://github.com/sponsors/PerryLink"
   },
   "pnpm": {},
-  "version": "0.4.9",
+  "version": "0.4.10",
   "icon": "icon.svg"
 }
