@@ -14,5 +14,48 @@
     "gifSeconds": 4
   },
   "illustrative": true,
-  "illustrativeNote": "Images are illustrative mockups rendered from real command output, not screenshots."
+  "illustrativeNote": "Images under docs/assets labelled illustrative are mockups rendered from real command output. The hero image is now a REAL tool-result-card screenshot captured by the toolview pipeline (00-live/fleet-2026-12-13/assets/toolview-capture/README.md): a fixture session built from the tool's real output, rendered by the live DSH dsh-v0.3.0-rc.1 Web UI and captured with Playwright.",
+  "realCaptures": [
+    {
+      "path": "docs/assets/dsh-research-report-tool-card-2026-12-13.png",
+      "kind": "tool-result-card",
+      "real": true,
+      "illustrative": false,
+      "dsh_version": "dsh-v0.3.0-rc.1",
+      "captured_at": "2026-12-13T14:23:18.647Z",
+      "viewport": "1440x900",
+      "browser": "Chromium headless 149.0.7827.55 via Playwright 1.61.1 (--no-sandbox)",
+      "session_id": "toolview-research-report-20261213",
+      "session_fixture": "00-live/fleet-2026-12-13/assets/toolview-capture/fixtures-z/toolview-research-report-20261213/session.v4.jsonl",
+      "tool": "research_report",
+      "spec_fixture": "00-live/fleet-2026-12-13/assets/toolview-capture/fixtures-z/spec-dsh-research-report.json",
+      "session_builder": "make-session.mjs (validate via shipped v4 reader restoreReleasedV4Artifact, then write session.v4.jsonl under an isolated DSH_HOME)",
+      "generation_command": "DSH_HOME=<isolated> dsh web --no-open --port <p>  # then node fixtures-z/scripts/capture-real.mjs <token-url-file> toolview-research-report-20261213 research_report docs/assets/dsh-research-report-tool-card-2026-12-13.png capture-facts.json",
+      "pipeline_doc": "00-live/fleet-2026-12-13/assets/toolview-capture/README.md",
+      "input_construction": "Tool inputs are constructed from the tool parameter schema around the repo's own committed fixtures: evidence_add registers fixtures/market-size.md (the repo test document) into an isolated /tmp ledger, then research_report binds one claim (c-size) to that evidence id and seals the report. The ledger/report roots are isolated /tmp dirs so the repo stays clean. Both outputs are the tools' real render() text.",
+      "selectors": {
+        "tool_card": "[data-tool=\"research_report\"]",
+        "card_state_ok": "[data-tool=\"research_report\"][data-state=\"ok\"]",
+        "expand_turn_process": "button[data-turn-process]",
+        "expand_tool_group": "button[data-process-activity]",
+        "expand_card": "[data-tool=\"research_report\"] [data-disclosure-row]"
+      },
+      "assertions": [
+        "the fixture session declares 2 real tool calls (evidence_add -> research_report); the capture targets the single [data-tool=\"research_report\"] card",
+        "card data-state == \"ok\" (data-variant \"others\")",
+        "card innerText contains \"research_report\" and the real input (topic 示例行业概览, title 示例行业概览（验收）, claim id c-size)",
+        "output section is the tool's real render() text: \"report sealed: /tmp/rr-test-...\", \"seal (sha256 of manifest.json): ...\" and \"claims: 1 verified / 0 unverified / 0 contradicted / 0 insufficient / 0 disproven (of 1); evidence bound: 1\"",
+        "the same fixture session carries the real evidence_add output (\"evidence registered: ev-5dc0a84d0e48\" and the sha256 of the fixture bytes)",
+        "input construction recorded: the evidence is the repo's committed fixtures/market-size.md; the ledger/report store is an isolated /tmp root",
+        "zero page errors; viewport 1440x900; PNG <= 400 KB"
+      ],
+      "image_sha256": "5fc1488a2fe9bd047ef4a7dcd51e9434a7e9f182929b2b7099988c1ac91f3b42",
+      "image_bytes": 129025,
+      "session_fixture_sha256": "fdec493e5ba54732be921178943772e7d112590721588fb3f7d3eb23d9cb9340",
+      "spec_sha256": "ce8e153e93e556f4f4d0b2f123586b572213196e3da4373bf30e9f72db41a8ca",
+      "alt": "dsh-research-report real tool-result card: the research_report call expanded in the DeepSeek Harness Web UI, showing its input arguments and the tool's genuine sealed research-report result (`report sealed` plus the SHA-256 seal of `manifest.json`; 1 claim verified and bound to 1 immutable evidence snapshot; the report directory is versioned by topic and timestamp)",
+      "caption": "Real screenshot (2026-12-13, DSH <code>dsh-v0.3.0-rc.1</code>): the Web UI rendering of the <code>research_report</code> tool result — the input is the repo's committed fixture `fixtures/market-size.md` (the fictional test snapshot) and the output is the tool's genuine sealed research-report result (`report sealed` plus the SHA-256 seal of `manifest.json`; 1 claim verified and bound to 1 immutable evidence snapshot; the report directory is versioned by topic and timestamp). The session is a fixture built from the real tool output and loaded by the host, not a mockup."
+    }
+  ],
+  "heroRealCapture": "docs/assets/dsh-research-report-tool-card-2026-12-13.png"
 }

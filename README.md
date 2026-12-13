@@ -1,13 +1,12 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-zh-dark.webp">
-  <img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-zh-light.webp" width="100%" alt="dsh-research-report 横幅：封存报告目录的哈希汇封——正文 report.md、账本中的证据哈希、verification.jsonl 与 disconfirmation.jsonl 汇入 manifest.json，封印就是该文件的 SHA-256；下方 dsh-research-verify 可从目录本身重算">
-</picture>
+<img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-tool-card-2026-12-13.png" width="100%" alt="dsh-research-report 真实工具结果卡片：DeepSeek Harness Web UI 中 research_report 工具调用展开后的输入参数与工具真实返回的密封研究报告结果（`report sealed` 与 `manifest.json` 的 SHA-256 封印；1 条 claim 全部 verified、绑定 1 份不可变证据快照；报告目录按主题与时间戳版本化）">
+
+<sub>真实截图（2026-12-13，DSH <code>dsh-v0.3.0-rc.1</code>）：Web UI 对 <code>research_report</code> 工具结果的真实渲染——输入为仓内 `fixtures/market-size.md` 示例市场规模快照（虚构测试文档），输出是工具真实返回的密封研究报告结果（`report sealed` 与 `manifest.json` 的 SHA-256 封印；1 条 claim 全部 verified、绑定 1 份不可变证据快照；报告目录按主题与时间戳版本化）。会话由真实工具输出构造成 fixture 再交给宿主读取并渲染，非示意图。</sub>
 
 # dsh-research-report
 
-当前版本 `0.4.11`。
+当前版本 `0.4.12`。
 
 **交出一份报告，每条结论都能被任何人在自己机器上离线复核——改过任何一个字节，密封哈希就会对不上。**
 
@@ -344,6 +343,9 @@ pnpm pack
 - `typecheck` 经已安装的 0.2.3-alpha.4 peer 解析 `@deepseek-ai/*`；`typecheck:ci` 关闭 `skipLibCheck` 并开启 `verbatimModuleSyntax` 对照已发布类型。两者都必须保持绿。
 - 测试使用 0.2.3-alpha.4 peer 的真实 `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime`；只有网络后端是注册进真实 `ctx.web` 注册表的脚本化 provider。
 - 发布：`node scripts/release.mjs <x.y.z>`（bump、盖 CHANGELOG、重跑门禁、提交 + 打 tag；绝不 push）。
+
+README 的 hero 已换成**真实工具结果截图** `docs/assets/dsh-research-report-tool-card-2026-12-13.png`：`research_report` 在仓内 `fixtures/market-size.md` 示例市场规模快照（虚构测试文档）上真实运行（本地执行 `tool.execute()` + `tool.output.render()`；输入与 provider 回答取自仓内测试夹具或内置资源，构造说明记在同目录 `capture.json`），其输出经 `make-session.mjs` 构造成宿主校验通过的 v4 会话 fixture，再由隔离 `DSH_HOME` 中的 DSH dsh-v0.3.0-rc.1 Web UI 渲染并用 Playwright 截图（2026-12-13；采集管线见 [`00-live/fleet-2026-12-13/assets/toolview-capture/README.md`](https://github.com/PerryLink/deepseek-community-hub/blob/main/00-live/fleet-2026-12-13/assets/toolview-capture/README.md)）。程序生成的旧 hero、流程图与演示图保留在 `docs/assets/` 供外链使用，均为示意图。
+
 - 配图由 [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) 程序化生成（Python + Pillow）：Pillow 画 `docs/assets/dsh-research-report-hero-{zh,en}-{light,dark}.webp`（1440×576），手写 SVG 画 `docs/assets/dsh-research-report-flow-v5-{light,dark}.svg`（1100×660），可重复执行、深浅两版与五语共用。
 
 目录布局：

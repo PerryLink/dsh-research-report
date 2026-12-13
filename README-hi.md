@@ -1,9 +1,8 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-en-dark.webp">
-  <img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-en-light.webp" width="100%" alt="dsh-research-report बैनर: सीलबंद रिपोर्ट डायरेक्टरी हैश फ़ैन-इन के रूप में — report.md, लेजर में रखे एविडेंस हैश, verification.jsonl और disconfirmation.jsonl manifest.json में जुड़ते हैं, जिसका SHA-256 ही सील है; नीचे की पट्टी स्वतंत्र dsh-research-verify है">
-</picture>
+<img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-tool-card-2026-12-13.png" width="100%" alt="dsh-research-report का वास्तविक टूल-परिणाम कार्ड: DeepSeek Harness Web UI में research_report कॉल खुला हुआ, उसके इनपुट आर्ग्युमेंट और सीलबंद research-report परिणाम (`report sealed` और `manifest.json` का SHA-256 सील; 1 claim verified और 1 अपरिवर्तनीय एविडेंस स्नैपशॉट से बंधी; रिपोर्ट डायरेक्टरी विषय और टाइमस्टैम्प से संस्करणित)">
+
+<sub>वास्तविक स्क्रीनशॉट (2026-12-13, DSH <code>dsh-v0.3.0-rc.1</code>): <code>research_report</code> टूल-परिणाम का Web UI रेंडर — इनपुट रिपॉज़िटरी का `fixtures/market-size.md` fixture (काल्पनिक परीक्षण स्नैपशॉट) है और आउटपुट सीलबंद research-report परिणाम (`report sealed` और `manifest.json` का SHA-256 सील; 1 claim verified और 1 अपरिवर्तनीय एविडेंस स्नैपशॉट से बंधी; रिपोर्ट डायरेक्टरी विषय और टाइमस्टैम्प से संस्करणित)। सत्र वास्तविक टूल-आउटपुट से बनाए fixture से लोड हुआ, कोई mockup नहीं।</sub>
 
 # dsh-research-report
 
@@ -341,6 +340,9 @@ pnpm pack
 - `typecheck` इंस्टॉल किए गए 0.2.3-alpha.4 peers से `@deepseek-ai/*` हल करता है; `typecheck:ci` `skipLibCheck` हटाकर प्रकाशित प्रकारों के विरुद्ध `verbatimModuleSyntax` सक्षम करता है। दोनों हरे रहने चाहिए।
 - परीक्षण 0.2.3-alpha.4 peers के वास्तविक `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` उपयोग करते हैं; केवल नेटवर्क बैकएंड वास्तविक `ctx.web` रजिस्ट्रियों में पंजीकृत स्क्रिप्टेड प्रोवाइडर हैं।
 - रिलीज़: `node scripts/release.mjs <x.y.z>` (bump, CHANGELOG स्टाम्प, दोबारा गेट, commit + tag; कभी push नहीं)।
+
+README का hero अब **वास्तविक टूल-परिणाम स्क्रीनशॉट** है, `docs/assets/dsh-research-report-tool-card-2026-12-13.png`: `research_report` रिपॉज़िटरी का `fixtures/market-size.md` fixture (काल्पनिक परीक्षण स्नैपशॉट) पर वास्तव में चलाया गया (स्थानीय रूप से `tool.execute()` + `tool.output.render()`; इनपुट और provider उत्तर रिपॉज़िटरी के टेस्ट fixtures या बंडल संसाधनों से हैं, और इनपुट निर्माण पास के `capture.json` में दर्ज है); इसका आउटपुट `make-session.mjs` से होस्ट द्वारा सत्यापित v4 सत्र fixture बनाया गया, अलग `DSH_HOME` में DSH dsh-v0.3.0-rc.1 Web UI ने उसे रेंडर किया और Playwright से स्क्रीनशॉट लिया गया (2026-12-13; कैप्चर पाइपलाइन: [`00-live/fleet-2026-12-13/assets/toolview-capture/README.md`](https://github.com/PerryLink/deepseek-community-hub/blob/main/00-live/fleet-2026-12-13/assets/toolview-capture/README.md))। पुराने प्रोग्रामेटिक hero, फ़्लो डायग्राम और डेमो चित्र बाहरी लिंक के लिए `docs/assets/` में बने रहते हैं और इलस्ट्रेटिव mockups ही हैं।
+
 - README चित्र [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Python + Pillow) से प्रोग्रामेटिक रूप से बनते हैं: रैस्टर बैनर `docs/assets/dsh-research-report-hero-{zh,en}-{light,dark}.webp` (1440×576) और हस्तलिखित SVG संरचना चित्र `docs/assets/dsh-research-report-flow-v5-{light,dark}.svg` (1100×660), दोबारा चलाने योग्य और पाँचों भाषाओं में साझा।
 
 डायरेक्टरी लेआउट:

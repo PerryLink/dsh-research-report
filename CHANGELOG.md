@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.4.12] - 2026-12-13
+
+### Changed
+
+- Docs: the five-language README hero is now a **real tool-result-card screenshot** instead of an illustrative banner — `docs/assets/dsh-research-report-tool-card-2026-12-13.png`, captured with Playwright from the live DeepSeek Harness `dsh-v0.3.0-rc.1` Web UI rendering a fixture session whose tool results are this plugin's genuine `evidence_add` + `research_report` output: the repo's committed `fixtures/market-size.md` snapshot is registered into an isolated ledger, one claim (c-size) is bound to it and the report is sealed with the SHA-256 of `manifest.json` (1 verified claim, 1 evidence bound). `capture.json` and `screenshots.json` now record the capture as `real: true` together with the session fixture, generation command, selectors, assertions and sha256, plus how the input was constructed (committed fixture; isolated /tmp ledger/report roots). README version lines synced to 0.4.12. Generated banner/flow/demo images stay in docs/assets as illustrative mockups. No code/API change.
+
 ## [0.4.11] - 2026-12-13
 
 ### Changed

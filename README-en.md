@@ -1,13 +1,12 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-en-dark.webp">
-  <img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-hero-en-light.webp" width="100%" alt="dsh-research-report banner: the sealed report directory as a hash fan-in — report.md, the evidence hashes held in the ledger, verification.jsonl and disconfirmation.jsonl fold into manifest.json, whose SHA-256 is the seal; the strip below is the standalone dsh-research-verify recompute">
-</picture>
+<img src="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-tool-card-2026-12-13.png" width="100%" alt="dsh-research-report real tool-result card: the research_report call expanded in the DeepSeek Harness Web UI, showing its input arguments and the tool's genuine sealed research-report result (`report sealed` plus the SHA-256 seal of `manifest.json`; 1 claim verified and bound to 1 immutable evidence snapshot; the report directory is versioned by topic and timestamp)">
+
+<sub>Real screenshot (2026-12-13, DSH <code>dsh-v0.3.0-rc.1</code>): the Web UI rendering of the <code>research_report</code> tool result — the input is the repo's committed fixture `fixtures/market-size.md` (the fictional test snapshot) and the output is the tool's genuine sealed research-report result (`report sealed` plus the SHA-256 seal of `manifest.json`; 1 claim verified and bound to 1 immutable evidence snapshot; the report directory is versioned by topic and timestamp). The session is a fixture built from the real tool output and loaded by the host, not a mockup.</sub>
 
 # dsh-research-report
 
-Current version `0.4.11`.
+Current version `0.4.12`.
 
 **Ship a report whose every claim anyone can re-check offline on their own machine — change one byte and the seal hash stops matching.**
 
@@ -344,6 +343,9 @@ pnpm pack
 - `typecheck` resolves `@deepseek-ai/*` through the installed 0.2.3-alpha.4 peers; `typecheck:ci` clears `skipLibCheck` and enables `verbatimModuleSyntax` against the published types. Both must stay green.
 - Tests use the real `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` from the 0.2.3-alpha.4 peers; only network backends are scripted providers registered through the real `ctx.web` registries.
 - Release: `node scripts/release.mjs <x.y.z>` (bumps, stamps CHANGELOG, re-runs the gate, commits + tags; never pushes).
+
+The README hero is now a **real tool-result-card screenshot**, `docs/assets/dsh-research-report-tool-card-2026-12-13.png`: `research_report` was run for real on the repo's committed fixture `fixtures/market-size.md` (the fictional test snapshot) (locally executing `tool.execute()` + `tool.output.render()`; inputs and provider answers come from the repo's test fixtures or bundled resources, and the input construction is recorded in the neighbouring `capture.json`); its output was turned by `make-session.mjs` into a host-validated v4 session fixture, rendered by the DSH dsh-v0.3.0-rc.1 Web UI in an isolated `DSH_HOME`, and captured with Playwright (2026-12-13; capture pipeline: [`00-live/fleet-2026-12-13/assets/toolview-capture/README.md`](https://github.com/PerryLink/deepseek-community-hub/blob/main/00-live/fleet-2026-12-13/assets/toolview-capture/README.md)). The generated older hero, flow and demo images stay in `docs/assets/` for external links and remain illustrative mockups.
+
 - README images are generated programmatically by [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Python + Pillow): the raster banner is `docs/assets/dsh-research-report-hero-{zh,en}-{light,dark}.webp` (1440×576) and the hand-written structure diagram is `docs/assets/dsh-research-report-flow-v5-{light,dark}.svg` (1100×660), safe to re-run, shared by all five languages.
 
 Directory layout:
