@@ -93,6 +93,22 @@ describe('EvidenceLedger', () => {
     expect(await ledger.getClaim('c1')).toMatchObject({ id: 'c1', evidenceIds: ['ev-1'] })
   })
 
+  it('rejects a rewrite of a claim\'s numeric citations', async () => {
+    const { ledger } = await freshLedger()
+    const at = '2026-08-19T00:00:00.000Z'
+    const claim = {
+      id: 'c-cite',
+      text: '规模为 1,280 亿元',
+      evidenceIds: [],
+      citations: [{ id: 'a', path: 'rows[0].value', value: 1280 }],
+    }
+    await ledger.registerClaims([claim], at)
+    await expect(
+      ledger.registerClaims([{ ...claim, citations: [{ id: 'a', path: 'rows[0].value', value: 999 }] }], at),
+    ).rejects.toThrow(/immutable/u)
+    expect(await ledger.getClaim('c-cite')).toMatchObject({ citations: [{ id: 'a', path: 'rows[0].value', value: 1280 }] })
+  })
+
   it('folds verdicts latest-wins', async () => {
     const { ledger } = await freshLedger()
     await ledger.recordVerdict({ claimId: 'c1', status: 'unverified', note: 'first' }, '2026-08-19T00:00:00.000Z')

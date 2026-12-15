@@ -416,13 +416,15 @@ function startAssembleJob(
     settled = true
     done.resolve(outcome)
   }
-  void service.assembleDetailed(request, context)
+  void service.assembleDetailed(request, context, { signal: abort.signal })
     .then((detail) => {
+      if (abort.signal.aborted) return
       const value = sealedValue(detail.reportDir, detail.sealHash, detail.verdicts, request.evidence.length, detail.driftCount)
       job.append(renderSealed(value))
       settle({ status: 'completed', detail: `sealed ${detail.sealHash.slice(0, 12)}` })
     })
     .catch((error: unknown) => {
+      if (abort.signal.aborted) return
       const message = error instanceof CaptureError || error instanceof Error ? error.message : String(error)
       job.append(`assemble failed: ${message}`)
       settle({ status: 'failed', detail: message.length > 200 ? `${message.slice(0, 197)}…` : message })

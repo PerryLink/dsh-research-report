@@ -6,7 +6,7 @@
 
 # dsh-research-report
 
-Current version `0.4.12`.
+Current version `0.4.13`.
 
 **Ship a report whose every claim anyone can re-check offline on their own machine — change one byte and the seal hash stops matching.**
 
@@ -17,10 +17,10 @@ Last verified on DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
 [Install](#three-step-setup) · [Configuration](#configuration) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-3366CC?style=flat-square&labelColor=2B3245)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.2%20%3C0.3.0-4B67B4?style=flat-square&labelColor=2B3245)](#compatibility)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.2--0%20%3C0.4.0--0-4B67B4?style=flat-square&labelColor=2B3245)](#compatibility)
 [![npm](https://img.shields.io/npm/v/dsh-research-report?style=flat-square&labelColor=2B3245&color=CB3837)](https://www.npmjs.com/package/dsh-research-report)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-research-report/ci.yml?branch=main&label=CI&style=flat-square&labelColor=2B3245)](https://github.com/PerryLink/dsh-research-report/actions/workflows/ci.yml)
-[![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24.9-339933?style=flat-square&labelColor=2B3245)](#compatibility)
+[![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933?style=flat-square&labelColor=2B3245)](#compatibility)
 
 [![Stars](https://img.shields.io/github/stars/PerryLink/dsh-research-report?style=flat-square&labelColor=2B3245)](https://github.com/PerryLink/dsh-research-report/stargazers)
 [![npm downloads](https://img.shields.io/npm/dm/dsh-research-report?style=flat-square&labelColor=2B3245&color=CB3837)](https://www.npmjs.com/package/dsh-research-report)
@@ -309,12 +309,12 @@ This plugin does not contend structurally for another plugin's resources:
 
 | Surface | Status |
 | --- | --- |
-| Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4` (verified 2026-12-05). npm dev/test line `0.2.3-alpha.4`; the compat matrix pins the declared peer lines. On 0.1.5-alpha.1 (adapted 2026-11-18) the session envelope keeps its ignorable field for stored-log read compatibility only — `Session.append` still cannot stamp it, so audit-gate behavior is unchanged. |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (verified 2026-12-12); `engines.dsh`: `>=0.2.2-0 <0.4.0-0`; DSH peer package ranges are in `package.json`. |
 | Node | `^24.22.3 \|\| >=26.13.1`, ESM only (`"type": "module"`) |
 | Platforms | Anywhere DSH runs (pure host; the network is reached through `ctx.web` only) |
 | Model | Text models fully supported; verification is byte comparison, no extra model capability required |
 
-Peer dependencies: `@deepseek-ai/cordis ^4.0.5-alpha.1`, `@deepseek-ai/schemastery ^3.18.5-alpha.1`, plus `@deepseek-ai/dsh-session`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-system-prompt`, `@deepseek-ai/dsh-web`, `@deepseek-ai/dsh-jobs` (ranges in `package.json`). Optional siblings (never required): `ctx.web` for capture, `ctx.jobs` for background assembly, `ctx.dataQuality` for dataset citation cross-checks.
+Peer dependencies: `@deepseek-ai/cordis ^4.0.5-alpha.1 || ~4.2.0-alpha.3`, `@deepseek-ai/schemastery ^3.18.5-alpha.1 || ~3.20.0-alpha.3`, plus `@deepseek-ai/dsh-session`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-system-prompt`, `@deepseek-ai/dsh-web`, `@deepseek-ai/dsh-jobs` (ranges in `package.json`). Optional siblings (never required): `ctx.web` for capture, `ctx.jobs` for background assembly, `ctx.dataQuality` for dataset citation cross-checks.
 
 ## Ecosystem & quality
 

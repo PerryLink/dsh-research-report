@@ -6,6 +6,7 @@
  */
 
 import { readFile } from 'node:fs/promises'
+import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import type { WebRuntime } from '@deepseek-ai/dsh-web'
 
@@ -65,6 +66,20 @@ export function resolveWorkspacePath(workspaceRoot: string, origin: string): str
   const resolved = path.resolve(root, origin)
   if (resolved !== root && !resolved.startsWith(`${root}${path.sep}`)) {
     throw new CaptureError('ORIGIN_OUTSIDE_WORKSPACE', `origin ${JSON.stringify(origin)} resolves outside the workspace`)
+  }
+  // Lexical containment is not enough: a symlink inside the workspace can
+  // point at any file outside it. Resolve both sides when they exist and
+  // re-check the real paths before the file is read.
+  try {
+    const realRoot = realpathSync(root)
+    const realTarget = realpathSync(resolved)
+    if (realTarget !== realRoot && !realTarget.startsWith(`${realRoot}${path.sep}`)) {
+      throw new CaptureError('ORIGIN_OUTSIDE_WORKSPACE', `origin ${JSON.stringify(origin)} escapes the workspace through a symlink`)
+    }
+  } catch (error) {
+    if (error instanceof CaptureError) throw error
+    // A missing target/root is left to the caller's readFile error; only an
+    // existing path that resolves outside is a containment failure.
   }
   return resolved
 }

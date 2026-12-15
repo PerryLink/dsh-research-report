@@ -111,6 +111,24 @@ describe('verifyClaimText', () => {
     const outcome = verifyClaimText('毛利率为 42%', ['2024 年毛利率为 17%；2025 年毛利率为 42%'])
     expect(outcome.status).toBe('verified')
   })
+
+  it('does not treat an English copula as a numeric label', () => {
+    const outcome = verifyClaimText(
+      'The trial was 120 patients in total.',
+      ['The trial enrolled 120 patients overall. The control arm was 60 patients.'],
+    )
+    expect(outcome.status).toBe('verified')
+    expect(outcome.contradictions).toHaveLength(0)
+  })
+
+  it('does not match a Latin label inside a longer word', () => {
+    const outcome = verifyClaimText(
+      'Revenue 120 million was reported.',
+      ['Revenues 60 million were reported. Revenue reached 120 million.'],
+    )
+    expect(outcome.status).toBe('verified')
+    expect(outcome.contradictions).toHaveLength(0)
+  })
 })
 
 describe('mapBridgeResults', () => {

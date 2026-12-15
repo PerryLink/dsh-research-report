@@ -530,19 +530,19 @@ export class LocalResearchReportService extends ResearchReportService {
       contents.push(read.content)
     }
     let byte
-    if (sessionAnchored.length > 0) {
-      byte = {
-        status: 'unverified' as const,
-        note: `会话锚定证据需人工回查会话日志 (session-anchored evidence requires manual session-log review): ${sessionAnchored.join('; ')}`,
-        missing: [],
-        contradictions: [],
-      }
-    } else if (broken.length > 0) {
+    if (broken.length > 0) {
       byte = {
         status: 'contradicted' as const,
         note: `bound evidence failed the integrity check: ${broken.join('; ')}`,
         missing: [],
         contradictions: broken,
+      }
+    } else if (sessionAnchored.length > 0) {
+      byte = {
+        status: 'unverified' as const,
+        note: `会话锚定证据需人工回查会话日志 (session-anchored evidence requires manual session-log review): ${sessionAnchored.join('; ')}`,
+        missing: [],
+        contradictions: [],
       }
     } else {
       byte = verifyClaimText(claim.text, contents)
@@ -611,8 +611,16 @@ export class LocalResearchReportService extends ResearchReportService {
    * @param context - optional assemble context (owning session for events).
    * @returns the sealed directory, the seal hash, the full verdicts, and the drift count.
    */
-  async assembleDetailed(request: AssembleReportRequest, context?: AssembleContext): Promise<AssembleReportDetail> {
+  async assembleDetailed(
+    request: AssembleReportRequest,
+    context?: AssembleContext,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<AssembleReportDetail> {
     validateAssembleRequest(request, this.config)
+    const abortIfCancelled = (): void => {
+      if (options.signal?.aborted === true) throw new Error('report assembly cancelled')
+    }
+    abortIfCancelled()
 
     // Evidence: the ledger is authoritative and immutable. New ids register;
     // an existing id whose incoming content still matches the index is a
@@ -643,6 +651,7 @@ export class LocalResearchReportService extends ResearchReportService {
       }
       records.push(evidenceRecordOf(existing))
     }
+    abortIfCancelled()
 
     await this.ledger.registerClaims(
       request.claims.map(claim => {
@@ -670,6 +679,7 @@ export class LocalResearchReportService extends ResearchReportService {
     const driftedClaims: string[] = []
     let driftCount = 0
     for (const claim of request.claims) {
+      abortIfCancelled()
       const registration = await this.ledger.getClaim(claim.id)
       if (registration === undefined) {
         throw new ResearchReportError('CLAIM_UNKNOWN', `unknown claim id "${claim.id}"`)
@@ -823,6 +833,7 @@ export class LocalResearchReportService extends ResearchReportService {
     const reportText = renderReportMarkdown(plan)
     const manifestText = serializeManifest(buildManifest(plan, sha256Of(reportText)))
     const sealHash = sha256Of(manifestText)
+    abortIfCancelled()
 
     const reportDir = await this.freshReportDir(request.topic, new Date(generatedAt))
     await writeFile(path.join(reportDir, 'report.md'), reportText, 'utf8')

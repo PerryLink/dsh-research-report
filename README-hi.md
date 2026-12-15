@@ -6,7 +6,7 @@
 
 # dsh-research-report
 
-वर्तमान संस्करण `0.4.12`।
+वर्तमान संस्करण `0.4.13`।
 
 **ऐसी रिपोर्ट सौंपें जिसके हर निष्कर्ष को कोई भी अपनी मशीन पर ऑफ़लाइन दोबारा जाँच सके — एक बाइट बदलिए और सील हैश मेल खाना बंद कर देगा।**
 
@@ -17,10 +17,10 @@ DeepSeek Harness के लिए सत्यापन-योग्य शो�
 [इंस्टॉल](#तीन-चरणों-में-शुरुआत) · [कॉन्फ़िगरेशन](#कॉन्फ़िगरेशन) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-3366CC?style=flat-square&labelColor=2B3245)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.2%20%3C0.3.0-4B67B4?style=flat-square&labelColor=2B3245)](#संगतता)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.2--0%20%3C0.4.0--0-4B67B4?style=flat-square&labelColor=2B3245)](#संगतता)
 [![npm](https://img.shields.io/npm/v/dsh-research-report?style=flat-square&labelColor=2B3245&color=CB3837)](https://www.npmjs.com/package/dsh-research-report)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-research-report/ci.yml?branch=main&label=CI&style=flat-square&labelColor=2B3245)](https://github.com/PerryLink/dsh-research-report/actions/workflows/ci.yml)
-[![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24.9-339933?style=flat-square&labelColor=2B3245)](#संगतता)
+[![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933?style=flat-square&labelColor=2B3245)](#संगतता)
 
 [![Stars](https://img.shields.io/github/stars/PerryLink/dsh-research-report?style=flat-square&labelColor=2B3245)](https://github.com/PerryLink/dsh-research-report/stargazers)
 [![npm downloads](https://img.shields.io/npm/dm/dsh-research-report?style=flat-square&labelColor=2B3245&color=CB3837)](https://www.npmjs.com/package/dsh-research-report)
@@ -308,12 +308,12 @@ dsh-research-verify --report <dir> [--seal <sha256>] [--ledger <dir>] [--format 
 
 | सतह | स्थिति |
 | --- | --- |
-| Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4` (2026-12-05 को सत्यापित)। npm dev/test लाइन `0.2.3-alpha.4`; compat मैट्रिक्स घोषित peer लाइनें पिन करता है। 0.1.5-alpha.1 (2026-11-18 को अनुकूलित) पर सत्र envelope ignorable फ़ील्ड केवल संग्रहीत-लॉग पढ़ने की संगतता के लिए रखता है; `Session.append` अब भी उसे स्टाम्प नहीं कर सकता, इसलिए ऑडिट-गेट व्यवहार अपरिवर्तित है। |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12 को सत्यापित); `engines.dsh`: `>=0.2.2-0 <0.4.0-0`; DSH peer श्रेणियाँ `package.json` में हैं। |
 | Node | `^24.22.3 \|\| >=26.13.1`, केवल ESM (`"type": "module"`) |
 | प्लेटफ़ॉर्म | जहाँ भी DSH चले (शुद्ध host; नेटवर्क केवल `ctx.web` से) |
 | मॉडल | टेक्स्ट मॉडल पूर्णतः समर्थित; सत्यापन बाइट तुलना है, अतिरिक्त मॉडल क्षमता आवश्यक नहीं |
 
-Peer निर्भरताएँ: `@deepseek-ai/cordis ^4.0.5-alpha.1`, `@deepseek-ai/schemastery ^3.18.5-alpha.1`, और `@deepseek-ai/dsh-session`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-system-prompt`, `@deepseek-ai/dsh-web`, `@deepseek-ai/dsh-jobs` (श्रेणियाँ `package.json` में)। वैकल्पिक सहोदर (कभी अनिवार्य नहीं): कैप्चर के लिए `ctx.web`, पृष्ठभूमि असेंबली के लिए `ctx.jobs`, डेटासेट उद्धरण मिलान के लिए `ctx.dataQuality`।
+Peer निर्भरताएँ: `@deepseek-ai/cordis ^4.0.5-alpha.1 || ~4.2.0-alpha.3`, `@deepseek-ai/schemastery ^3.18.5-alpha.1 || ~3.20.0-alpha.3`, और `@deepseek-ai/dsh-session`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-system-prompt`, `@deepseek-ai/dsh-web`, `@deepseek-ai/dsh-jobs` (श्रेणियाँ `package.json` में)। वैकल्पिक सहोदर (कभी अनिवार्य नहीं): कैप्चर के लिए `ctx.web`, पृष्ठभूमि असेंबली के लिए `ctx.jobs`, डेटासेट उद्धरण मिलान के लिए `ctx.dataQuality`।
 
 ## इकोसिस्टम और गुणवत्ता
 

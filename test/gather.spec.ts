@@ -6,6 +6,9 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import WebRuntime from '@deepseek-ai/dsh-web'
 import type { WebFetchProvider, WebSearchProvider } from '@deepseek-ai/dsh-web'
 import { executeTool, mountBase, mountPlugin, unmountBase, type BaseHarness } from './harness.ts'
@@ -143,5 +146,19 @@ describe('workspace path guard', () => {
     expect(() => resolveWorkspacePath(process.cwd(), '../../outside.md')).toThrow(CaptureError)
     const inside = resolveWorkspacePath(process.cwd(), 'fixtures/market-size.md')
     expect(inside.replace(/\\/gu, '/')).toContain('/fixtures/market-size.md')
+  })
+
+  it('refuses a symlink inside the workspace that points outside it', () => {
+    const base = mkdtempSync(join(tmpdir(), 'rr-symlink-guard-'))
+    try {
+      const workspace = join(base, 'workspace')
+      mkdirSync(workspace)
+      const outside = join(base, 'outside.txt')
+      writeFileSync(outside, 'outside')
+      symlinkSync(outside, join(workspace, 'link.txt'))
+      expect(() => resolveWorkspacePath(workspace, 'link.txt')).toThrow(CaptureError)
+    } finally {
+      rmSync(base, { recursive: true, force: true })
+    }
   })
 })

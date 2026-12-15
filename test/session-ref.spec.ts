@@ -5,7 +5,7 @@
  * @module dsh-research-report/test/session-ref.spec
  */
 
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { executeTool, mountBase, mountPlugin, unmountBase, type BaseHarness } from './harness.ts'
@@ -13,6 +13,7 @@ import type { EvidenceAddValue } from '../src/tools/evidence-add.ts'
 import type { LedgerQueryValue } from '../src/tools/ledger-query.ts'
 import type { ResearchReportValue } from '../src/tools/research-report.ts'
 import type { ReportManifest } from '../src/assemble.ts'
+import type { LocalResearchReportService } from '../src/provider-local.ts'
 
 const fibers: Array<{ dispose(): Promise<void> }> = []
 const bases: BaseHarness[] = []
@@ -109,5 +110,46 @@ describe('sessionRef rendering + honest unverified verdict', () => {
     const verificationText = await readFile(path.join(sealed.reportDir, 'verification.jsonl'), 'utf8')
     const line = JSON.parse(verificationText.trim()) as { sessionRefs: Array<{ evidenceId: string; sessionId: string }> }
     expect(line.sessionRefs).toEqual([{ evidenceId: added.evidenceId, sessionId: 'sess-9', eventRange: { start: 10, end: 20 } }])
+  })
+
+  it('lets an integrity failure outrank a session anchor in claim verification', async () => {
+    const base = await setup('session-ref-tampered')
+    const service = base.ctx.get('researchReport') as LocalResearchReportService
+    const session = await service.addEvidence({
+      title: 'session note',
+      origin: 'inline:session-note',
+      content: '2025 年市场规模为 1,280 亿元',
+      sessionRef: { sessionId: 'sess-1', eventRange: { start: 1, end: 2 } },
+    })
+    const normal = await service.addEvidence({
+      title: 'normal evidence',
+      origin: 'inline:normal',
+      content: '另一条证据内容',
+    })
+    await writeFile(path.join(base.root, 'ledger', 'objects', normal.record.hash), 'tampered', 'utf8')
+    const internals = service as unknown as {
+      verifyRegistration(claim: { id: string; text: string; evidenceIds: string[] }): Promise<{ status: string; note?: string }>
+    }
+    const verdict = await internals.verifyRegistration({
+      id: 'c1',
+      text: '某一结论',
+      evidenceIds: [session.record.id, normal.record.id],
+    })
+    expect(verdict.status).toBe('contradicted')
+    expect(verdict.note).toContain('integrity')
+  })
+
+  it('refuses to assemble/write when the caller signal is already aborted', async () => {
+    const base = await setup('session-ref-abort')
+    const service = base.ctx.get('researchReport') as LocalResearchReportService
+    const controller = new AbortController()
+    controller.abort('test cancel')
+    await expect(
+      service.assembleDetailed(
+        { title: 'Aborted', topic: 'aborted', evidence: [], sections: [{ heading: 'Summary', paragraphs: [{ text: 'x' }] }], claims: [] },
+        undefined,
+        { signal: controller.signal },
+      ),
+    ).rejects.toThrow(/cancelled/u)
   })
 })

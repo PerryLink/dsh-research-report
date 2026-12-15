@@ -292,9 +292,10 @@ export class EvidenceLedger {
       for (const claim of claims) {
         const existing = journal.find(line => line.id === claim.id)
         if (existing !== undefined) {
-          const same = existing.text === claim.text
-            && JSON.stringify(existing.evidenceIds) === JSON.stringify(claim.evidenceIds)
-            && existing.dataset === claim.dataset
+    const same = existing.text === claim.text
+      && JSON.stringify(existing.evidenceIds) === JSON.stringify(claim.evidenceIds)
+      && existing.dataset === claim.dataset
+      && JSON.stringify(existing.citations ?? null) === JSON.stringify(claim.citations ?? null)
           if (!same) {
             throw new LedgerError(
               'ID_CONFLICT',

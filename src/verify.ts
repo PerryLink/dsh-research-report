@@ -92,6 +92,20 @@ const QUOTE_PATTERNS = [
 const LABEL_PATTERN = /[\p{L}\p{N}_（）()%$-]{2,24}$/u
 
 /**
+ * Latin words that are grammatical glue rather than a numeric label. Treating
+ * them as labels makes English prose ("the trial was 120 patients") compare
+ * every other "was <number>" in the snapshot and falsely disprove the claim.
+ */
+const WEAK_LATIN_LABELS = new Set([
+  'a', 'an', 'the', 'and', 'or', 'but', 'of', 'to', 'in', 'on', 'at', 'for', 'with', 'by', 'from', 'as',
+  'is', 'are', 'was', 'were', 'be', 'been', 'being', 'has', 'have', 'had', 'do', 'does', 'did',
+  'will', 'would', 'can', 'could', 'may', 'might', 'must', 'should', 'this', 'that', 'these', 'those',
+  'it', 'its', 'they', 'their', 'we', 'our', 'also', 'about', 'than', 'more', 'less', 'over', 'under',
+  'total', 'reported', 'reports', 'showed', 'shows', 'indicated', 'indicates', 'reached', 'reaches',
+  'equals', 'equal', 'approximately', 'nearly', 'around', 'only', 'just', 'some', 'any', 'all',
+])
+
+/**
  * Extract the trailing context label of a number citation: up to 24 characters
  * before the number, trimmed to its trailing label run. Too-short labels are
  * dropped (a weak label would false-positive the contradiction check).
@@ -104,6 +118,7 @@ export function contextLabelOf(text: string, index: number): string | undefined 
   const match = LABEL_PATTERN.exec(window)
   const label = match?.[0].trim()
   if (label === undefined || label.length < 2) return undefined
+  if (/^[A-Za-z]+$/u.test(label) && WEAK_LATIN_LABELS.has(label.toLowerCase())) return undefined
   return label
 }
 
@@ -158,6 +173,10 @@ export function normalizeNumber(text: string): string {
  */
 function labelAnchors(label: string): string[] {
   const anchors = [label]
+  // Prefix relaxation exists to tolerate CJK copulas between label and value
+  // (毛利率为 42% vs 毛利率 17%). English prefixes such as "wa"/"reven" only
+  // match other words and create false contradictions.
+  if (!/[\u3400-\u9fff]/u.test(label)) return anchors
   const chars = [...label]
   for (let length = chars.length - 1; length >= MIN_RELAXED_LABEL_LENGTH; length--) {
     const prefix = chars.slice(0, length).join('')
@@ -192,10 +211,16 @@ function anchoredContradiction(haystack: string, citation: Citation, relaxed: bo
   let conflict: string | undefined
   const anchors = relaxed ? labelAnchors(citation.context) : [citation.context]
   for (const anchor of anchors) {
+    const wordBounded = !/[\u3400-\u9fff]/u.test(anchor)
+    const isWordChar = (char: string | undefined): boolean => char !== undefined && /[\p{L}\p{N}_]/u.test(char)
     let searchFrom = 0
     for (;;) {
       const at = haystack.indexOf(anchor, searchFrom)
       if (at === -1) break
+      if (wordBounded && (isWordChar(haystack[at - 1]) || isWordChar(haystack[at + anchor.length]))) {
+        searchFrom = at + 1
+        continue
+      }
       anchorFound = true
       const found = numberAfter(haystack, at + anchor.length)
       if (found !== undefined) {
