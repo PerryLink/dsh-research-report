@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.4.14] - 2026-12-15
+
+### Fixed
+
+- Docs: state that the report seal is self-issued (not an external trust anchor) and that zero-claim sealed reports can pass vacuously; add SECURITY.md limits and verifier CLI coverage. No API change.
+
 ## [0.4.13] - 2026-12-15
 
 ### Fixed

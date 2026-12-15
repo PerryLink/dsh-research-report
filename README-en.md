@@ -6,7 +6,7 @@
 
 # dsh-research-report
 
-Current version `0.4.13`.
+Current version `0.4.14`.
 
 **Ship a report whose every claim anyone can re-check offline on their own machine — change one byte and the seal hash stops matching.**
 

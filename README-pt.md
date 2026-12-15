@@ -6,7 +6,7 @@
 
 # dsh-research-report
 
-Versão atual `0.4.13`.
+Versão atual `0.4.14`.
 
 **Entregue um relatório cujas conclusões qualquer pessoa pode reverificar offline na própria máquina: mude um byte e o hash do selo deixa de bater.**
 
