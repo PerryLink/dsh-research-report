@@ -14,7 +14,8 @@
 
 import { sha256Of } from './ledger.ts'
 import type { EvidenceRecord } from './service.ts'
-import type { AssembleReportRequest, ClaimVerdict } from './service.ts'
+import type { AssembleReportRequest, ClaimStructure, ClaimVerdict, SourceFileMetadata } from './service.ts'
+import { validateClaimStructure } from './structured-claims.ts'
 
 /** The manifest schema tag written into every manifest.json. */
 export const MANIFEST_SCHEMA = 'dsh-research-report/v1'
@@ -129,6 +130,16 @@ export function validateAssembleRequest(
         throw new RequestValidationError(`claim "${claim.id}" binds unknown evidence id "${evidenceId}"`)
       }
     }
+    const structure = (claim as { structure?: unknown }).structure
+    if (structure !== undefined) {
+      try {
+        validateClaimStructure(structure)
+      } catch (error) {
+        throw new RequestValidationError(
+          `claim "${claim.id}" has an invalid structure: ${error instanceof Error ? error.message : String(error)}`,
+        )
+      }
+    }
   }
   for (const [sectionIndex, section] of request.sections.entries()) {
     for (const [paragraphIndex, paragraph] of section.paragraphs.entries()) {
@@ -163,6 +174,8 @@ export interface ReportPlan {
   verification?: { file: string; sha256: string; entries: number }
   /** Registration of `disconfirmation.jsonl`, when at least one claim was contradicted. */
   disconfirmation?: { file: string; sha256: string; entries: number }
+  /** True when the bound evidence contents are bundled under `evidence/` by default. */
+  bundledEvidence?: true
 }
 
 /** The status mark used in the appendix table. */
@@ -226,6 +239,10 @@ export function renderReportMarkdown(plan: ReportPlan): string {
   if (truncatedEvidenceCount > 0) {
     lines.push(`- Evidence truncation: ${truncatedEvidenceCount} snapshot(s) were capped by the fetch provider; claims were checked against the stored partial bytes`)
   }
+  const flaggedCount = counts.unverified + counts.contradicted + counts.insufficient + counts.disproven
+  if (flaggedCount > 0) {
+    lines.push(`- Marker legend: ${UNVERIFIED_MARK} unverified · ${INSUFFICIENT_MARK} insufficient · ${CONTRADICTED_MARK} contradicted · ${DISPROVEN_MARK} disproven`)
+  }
   lines.push('')
 
   for (const section of plan.request.sections) {
@@ -240,6 +257,17 @@ export function renderReportMarkdown(plan: ReportPlan): string {
         if (verdict?.status === 'disproven') marks.push(DISPROVEN_MARK)
       }
       lines.push(marks.length === 0 ? paragraph.text : `${paragraph.text} ${marks.join(' ')}`, '')
+      const claimIds = paragraph.claimIds ?? []
+      if (claimIds.length > 0) {
+        const refs = claimIds.map(claimId => {
+          const claim = claimById.get(claimId)
+          const verdict = verdictByClaim.get(claimId)
+          const status = verdict?.status ?? 'unregistered'
+          const evidenceIds = claim?.evidenceIds ?? []
+          return `${claimId} (${status})${evidenceIds.length === 0 ? '' : ` → ${evidenceIds.join(', ')}`}`
+        })
+        lines.push(`_Claims: ${refs.join('; ')}_`, '')
+      }
     }
   }
 
@@ -255,6 +283,9 @@ export function renderReportMarkdown(plan: ReportPlan): string {
       )
     }
     lines.push('')
+    if (plan.bundledEvidence === true) {
+      lines.push('_Bound evidence snapshots are bundled under `evidence/<sha256>` in this report directory._', '')
+    }
   }
 
   lines.push('## Appendix B: Evidence list', '')
@@ -265,12 +296,13 @@ export function renderReportMarkdown(plan: ReportPlan): string {
     for (const record of plan.evidence) {
       const anchor = record.sessionRef === undefined
         ? ''
-        : `session ${record.sessionRef.sessionId} [${record.sessionRef.eventRange.start}-${record.sessionRef.eventRange.end}]`
+        : `session ${record.sessionRef.sessionId} [${record.sessionRef.eventRange.start}-${record.sessionRef.eventRange.end}]${record.sessionRefVerified === true ? ' (verified projection)' : ''}`
       const provenanceParts = [record.originVerified === true ? '✅ origin verified' : '⚠️ origin UNVERIFIED']
       if (record.originStatus !== undefined) provenanceParts.push(`HTTP ${record.originStatus}`)
       if (record.originContentKind !== undefined) provenanceParts.push(record.originContentKind)
       if (record.originTruncated === true) provenanceParts.push('⚠️ truncated')
       if (record.requestedOrigin !== undefined) provenanceParts.push(`redirected from ${record.requestedOrigin}`)
+      if (record.sourceFile !== undefined) provenanceParts.push(`source file ${record.sourceFile.path}`)
       const provenance = provenanceParts.join(' · ')
       lines.push(`| ${cell(record.id)} | ${cell(record.title)} | ${cell(record.origin)} | \`${record.hash}\` | ${record.capturedAt} | ${cell(anchor)} | ${provenance} |`)
     }
@@ -332,8 +364,14 @@ export interface ReportManifest {
     originTruncated?: true
     /** Decoded body kind of a captured web response. */
     originContentKind?: 'html' | 'text'
+    /** True when the sessionRef was resolved through ctx.sessionQuery and checked. */
+    sessionRefVerified?: true
+    /** Deterministic projection version used for a verified sessionRef. */
+    sessionProjectionVersion?: string
+    /** Original source-file metadata preserved in the ledger's binary CAS. */
+    sourceFile?: SourceFileMetadata
   }>
-  claims: Array<{ id: string; text: string; evidenceIds: string[] }>
+  claims: Array<{ id: string; text: string; evidenceIds: string[]; structure?: ClaimStructure }>
   verdicts: ClaimVerdict[]
   /** Claims whose verdict drifted from a prior verified state (re-audit). */
   driftCount: number
@@ -341,6 +379,22 @@ export interface ReportManifest {
   verification?: { file: string; sha256: string; entries: number }
   /** `disconfirmation.jsonl` registration, present when the journal is non-empty. */
   disconfirmation?: { file: string; sha256: string; entries: number }
+  /**
+   * Every sealed file other than `manifest.json`, with its hash and byte
+   * length. When present, the verifier enforces this exact file list and
+   * rejects unregistered files. Absent in legacy reports.
+   */
+  files?: ReportSealedFile[]
+}
+
+/** One sealed report file (relative path, content hash, byte length). */
+export interface ReportSealedFile {
+  /** Slash-separated path relative to the report directory. */
+  path: string
+  /** SHA-256 hex of the file content. */
+  sha256: string
+  /** Exact byte length of the file content. */
+  bytes: number
 }
 
 /** One line of `verification.jsonl` — the pre-delivery re-audit record. */
@@ -393,7 +447,11 @@ export interface DisconfirmationEntry {
  * @param reportSha256 - the SHA-256 of the rendered report.md bytes.
  * @returns the manifest document.
  */
-export function buildManifest(plan: ReportPlan, reportSha256: string): ReportManifest {
+export function buildManifest(
+  plan: ReportPlan,
+  reportSha256: string,
+  files?: ReportSealedFile[],
+): ReportManifest {
   return {
     schema: MANIFEST_SCHEMA,
     title: plan.request.title,
@@ -417,8 +475,20 @@ export function buildManifest(plan: ReportPlan, reportSha256: string): ReportMan
       ...(record.originStatus === undefined ? {} : { originStatus: record.originStatus }),
       ...(record.originTruncated === true ? { originTruncated: true as const } : {}),
       ...(record.originContentKind === undefined ? {} : { originContentKind: record.originContentKind }),
+      ...(record.sessionRefVerified === true ? { sessionRefVerified: true as const } : {}),
+      ...(record.sessionProjectionVersion === undefined ? {} : { sessionProjectionVersion: record.sessionProjectionVersion }),
+      ...(record.sourceFile === undefined ? {} : { sourceFile: record.sourceFile }),
     })),
-    claims: plan.request.claims.map(claim => ({ id: claim.id, text: claim.text, evidenceIds: claim.evidenceIds })),
+    ...(files === undefined ? {} : { files }),
+    claims: plan.request.claims.map(claim => {
+      const structure = (claim as { structure?: ClaimStructure }).structure
+      return {
+        id: claim.id,
+        text: claim.text,
+        evidenceIds: claim.evidenceIds,
+        ...(structure === undefined ? {} : { structure }),
+      }
+    }),
     verdicts: plan.verdicts,
     driftCount: plan.driftCount,
     ...(plan.verification === undefined ? {} : { verification: plan.verification }),

@@ -187,11 +187,12 @@ export function makeResearchTrailTool(service: LocalResearchReportService) {
     },
     async execute(args, exec) {
       exec.signal.throwIfAborted()
+      const session = exec.agent?.session
       try {
         const [summary, evidence, claims] = await Promise.all([
-          service.summarize(),
-          service.listEvidence(),
-          service.listClaims(),
+          service.summarize(session),
+          service.listEvidence(session),
+          service.listClaims(session),
         ])
         const trail = buildTrail({
           summary,

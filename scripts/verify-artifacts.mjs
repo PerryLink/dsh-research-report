@@ -13,6 +13,7 @@ const required = [
   'lib/index.js',
   'lib/types/index.d.ts',
   'cordis.patch.yml',
+  'client.js',
 ]
 for (const rel of required) {
   if (!existsSync(path.join(root, rel))) throw new Error(`missing artifact: ${rel}`)
@@ -20,6 +21,8 @@ for (const rel of required) {
 
 // 1. Syntax-check the host bundle (plain Node parse; no execution).
 execFileSync(process.execPath, ['--check', path.join(root, 'lib/index.js')], { stdio: 'inherit' })
+// The browser half is a classic script (module loader, no import/export).
+execFileSync(process.execPath, ['--check', path.join(root, 'client.js')], { stdio: 'inherit' })
 
 // 2. No leftover `.ts` relative import specifiers anywhere under lib/ (the
 //    runtime ESM loader would crash on them).
@@ -58,4 +61,22 @@ if (typeof index.ResearchReportService !== 'function') {
   throw new Error('lib/index.js does not re-export the ResearchReportService definition')
 }
 
-console.log('artifacts OK: syntax + no .ts leftovers + ESM import + plugin face + bundle patch present')
+// 5. The package manifest must advertise the browser half (client-modules
+//    scans the active Loader row and resolves exports["./client"]), and the
+//    client script must register the keyed tool view.
+const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
+if (pkg.exports?.['./client'] !== './client.js') {
+  throw new Error('package.json exports["./client"] must point at ./client.js')
+}
+if (pkg.dsh?.client?.platform !== 'web') {
+  throw new Error('package.json dsh.client.platform must be "web"')
+}
+if (!Array.isArray(pkg.files) || !pkg.files.includes('client.js')) {
+  throw new Error('package.json files must include client.js')
+}
+const clientText = readFileSync(path.join(root, 'client.js'), 'utf8')
+if (!clientText.includes('window.__ModuleLoader__.load') || !clientText.includes("key: 'research_report'") || !clientText.includes('tool.call.toolview')) {
+  throw new Error('client.js must load the browser module and register the research_report tool.call.toolview key')
+}
+
+console.log('artifacts OK: syntax + no .ts leftovers + ESM import + plugin face + bundle patch + client half present')

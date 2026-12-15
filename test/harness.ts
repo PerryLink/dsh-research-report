@@ -2,7 +2,7 @@
  * Shared test harness: REAL Cordis `Context`, REAL `SessionStore`/`Session`,
  * the REAL `SystemPrompt`/`ToolRuntime` registries, and the REAL process-local
  * job registry (`LocalJobRegistry` with a test controller attached) from the
- * 0.1.5-alpha.1 peers. Nothing here is a hand-written mock of a service.
+ * 0.3.0-rc.2 peers. Nothing here is a hand-written mock of a service.
  * @module dsh-research-report/test/harness
  */
 
@@ -134,21 +134,23 @@ let callCounter = 0
  * @param args - the arguments (validated by the registry).
  * @param options - set `agent: false` for an agentless execution (background
  *   jobs then start unowned; the minimal harness agent is not enrolled in a
- *   real agents registry, which job ownership validation requires).
+ *   real agents registry, which job ownership validation requires), or supply
+ *   another agent (for multi-session/multi-workspace tests).
  * @returns the settled execution result.
  */
 export async function executeTool(
   base: BaseHarness,
   name: string,
   args: Record<string, unknown>,
-  options: { agent?: boolean } = {},
+  options: { agent?: false | Agent } = {},
 ): Promise<ToolExecutionResult> {
   callCounter += 1
   const CallId = ((id: string) => id) as unknown as (id: string) => ToolExecution['callId']
+  const agent = options.agent === false ? undefined : options.agent ?? base.agent
   // 0.2.2: execute() takes a whole batch and settles one result per call.
   const batch = await base.ctx.tools.execute({
     calls: [{ type: 'tool-call', id: CallId(`rr-test-${callCounter}`), name, arguments: JSON.stringify(args) }],
-    ...(options.agent === false ? {} : { agent: base.agent }),
+    ...(agent === undefined ? {} : { agent }),
     signal: new AbortController().signal,
   })
   const outcome = batch.results[0]

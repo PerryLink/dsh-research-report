@@ -2,20 +2,39 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
+### Added
+
+- Self-contained sealed reports: by default (`includeEvidence: bound`) the bound evidence text is copied to `evidence/<sha256>` beside `report.md`; `manifest.files` lists every sealed file with its hash and byte length, and the verifier rejects unregistered files. `dsh-research-verify` can now re-check claims from the report directory alone; `--ledger` remains available for legacy/hash-only reports and preserved source blobs.
+- Session-scoped storage: relative `ledgerRoot`/`reportRoot` resolve against the calling session's working directory (with the launch cwd as fallback), so Desktop and multi-workspace sessions get separate ledgers and reports. Absolute configured roots stay host-level.
+- Optional `ctx.sessionQuery` evidence: `evidence_add` with `sessionRef` and no inline content captures a deterministic event-range projection; inline content must appear verbatim in that projection. The projection version and verification flag are recorded.
+- `/research-report list|latest|verify|trail` human commands, mounted only when `ctx.commands` exists, backed by a report-root scan; no model turn is created.
+- Optional browser result card for `research_report` through the keyed `tool.call.toolview` slot (`client.js`, `dsh.client`), with localized copy, seal prefix, verdict counts, and clickable report/manifest paths. `tool/result.meta` now carries additive `kind`, `sealHash`, and `counts`.
+- Optional detached Ed25519 attestation: `signingKeyPath` (or `DSH_RESEARCH_REPORT_SIGNING_KEY_PATH`) signs the exact manifest bytes into `signature.json`; the private key is never copied. `dsh-research-verify --public-key` verifies it without changing the deterministic seal.
+- Optional structured claim annotations (`quantity`, `range`, `relation`, `derived`) validated and checked against claim text and bound evidence, stored in the ledger and manifest.
+- Optional non-authoritative advisory model review: a post-seal `ctx.llm` one-shot job writes `advisory-review.json` using the captured session model route. Advisory findings never enter the manifest, verdicts, seal, or deterministic `ok`; missing route/services produce an explicit skipped file.
+- Original binary/Office/PDF source preservation: `evidence_add` accepts a workspace-relative `sourceFile`, stores exact bytes in the ledger blob CAS, and seals `sourceFile` metadata while claims continue to bind the supplied text projection. No text projection fails closed. The verifier checks source blobs when a ledger reader is available.
+- Inline claim/evidence references in report paragraphs, a bilingual marker legend when any claim is flagged, and a model-facing delivery instruction to use `present` when available.
+
 ### Fixed
 
-- Keep `src/version.ts` equal to `package.json` again; add the source-version assertion to `check:version` and run that gate in release.
-- Remove the nonexistent "model review" claim: the post-seal verifier job is a deterministic re-verification, and `verifier-note.md` now names it accordingly.
+- Keep `src/version.ts` equal to `package.json`; add the source-version assertion to `check:version` and run that gate in release.
+- Remove the nonexistent "model review" claim: the post-seal verifier job is a deterministic re-verification, and `verifier-note.md` names it accordingly.
 - Record web-fetch provenance (`originStatus`, `originContentKind`, `originTruncated`, `requestedOrigin`) in evidence, manifest, report appendices, and tool results; flag truncated snapshots in verdict notes and gathered gaps.
 - Pass the calling Session's model route to `ctx.web.search`, matching `dsh-tool-web`.
-- Reject `sessionRef` without inline content instead of silently dropping the anchor.
+- Replace the silent drop of `sessionRef` without content with sessionQuery auto-capture or a loud failure.
+- Check workspace file size before loading it, instead of reading a huge file before applying `maxEvidenceBytes`.
 - Correct the fetch/SSRF documentation: `dsh-base` mounts `web-fetch-http`, whose default HTTP provider does not restrict private destinations, and deployments must cover `evidence_add`/`research_report` in their policy.
 - Document that out-of-tree `research-report/*` session events cannot reach the host event vocabulary in DSH 0.3.
 - Include `research_trail` in the capability metadata and system prompt; update stale tool/version references in READMEs and AGENTS.md.
+- Reject remote execution-host service calls explicitly (`REMOTE_HOST_UNSUPPORTED`); all four file-backed tools remain deliberately local-only because a partial `host: 'bound'` implementation could write to the wrong machine.
 
 ### Changed
 
 - Verified the plugin against DeepSeek Harness `0.3.0-rc.2` (dev/test peers, five-language README stamps), added `0.3.0-rc.2` to `dshWorkshop.compatibility.dshVersions`, and added the 0.3 line to the compatibility workflow.
+- Added the optional `@deepseek-ai/dsh-commands` peer and declared `network:ctx-llm` in package metadata for advisory review.
+- Release-integrity note: npm historically skipped `0.4.8`–`0.4.12` while GitHub tags/releases existed. Those releases are not retroactively republished here; publication requires explicit release authorization. Version `0.5.0` is the local feature release containing the P0–P3 work above.
 
 ## [0.4.14] - 2026-12-15
 

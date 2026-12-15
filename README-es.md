@@ -6,9 +6,9 @@
 
 # dsh-research-report
 
-Versión actual `0.4.14`.
+Versión actual `0.5.0`.
 
-**Entrega un informe cuyas conclusiones cualquiera puede reverificar sin conexión en su propia máquina: cambia un byte y el hash del sello deja de coincidir.**
+**Entrega un informe cuyas conclusiones cualquiera puede reverificar sin conexión en su propia máquina: cambia un byte de cualquier archivo sellado listado en el manifiesto y el hash del sello deja de coincidir.**
 
 Motor de informes de investigación verificables para DeepSeek Harness: cada claim se vincula a instantáneas de evidencia inmutables, los números y las citas se comprueban byte a byte, y el resultado se sella en un directorio de informe versionado cuyo sello es el SHA-256 de, `manifest.json`.
 
@@ -39,7 +39,7 @@ dsh plugin --profile <name> add dsh-research-report
 
 ## Qué es
 
-Dale al modelo un tema y un conjunto de fuentes, y `dsh-research-report` vincula cada claim a instantáneas de evidencia inmutables, comprueba números y citas byte a byte y sella el resultado en un directorio de informe versionado que cualquiera puede reverificar de forma independiente. El directorio contiene `report.md`, `manifest.json` y los diarios de auditoría; el sello es el SHA-256 de `manifest.json`, y `dsh-research-verify` lo recalcula sin conexión sin montar el plugin. No incluye un bucle de deep-research: la recuperación pasa por `ctx.web`, las ejecuciones largas por `ctx.jobs`, y la planificación y la síntesis quedan en el modelo o en un plugin upstream.
+Dale al modelo un tema y un conjunto de fuentes, y `dsh-research-report` vincula cada claim a instantáneas de evidencia inmutables, comprueba números y citas byte a byte y sella el resultado en un directorio de informe versionado que cualquiera puede reverificar de forma independiente. Por defecto el directorio contiene `report.md`, `manifest.json`, los diarios de auditoría y el texto de la evidencia vinculada en `evidence/<sha256>`; `manifest.files` lista todos los archivos sellados y `dsh-research-verify` puede recalcular y re-comprobar los claims sin montar el plugin ni el ledger del workspace. No incluye un bucle de deep-research: la recuperación pasa por `ctx.web`, las ejecuciones largas por `ctx.jobs`, y la planificación y la síntesis quedan en el modelo o en un plugin upstream.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-research-report/main/docs/assets/dsh-research-report-flow-v5-dark.svg">
@@ -65,7 +65,7 @@ Dale al modelo un tema y un conjunto de fuentes, y `dsh-research-report` vincula
 
    Ambos canales en línea instalan la fila del bundle (ver [`cordis.patch.yml`](cordis.patch.yml)) en la pila `dsh.profile.bundles` del perfil; **reinicia para que surta efecto**.
 
-2. **Configuración mínima** (los valores por defecto ya sirven; las raíces relativas se resuelven contra el directorio de trabajo del harness):
+2. **Configuración mínima** (los valores por defecto ya sirven; las raíces relativas se resuelven contra el workspace de la sesión):
 
    ```yaml
    - insert:
@@ -113,21 +113,25 @@ Cuatro cosas sostienen la confianza: la evidencia es inmutable, las comprobacion
 - **Verificación a nivel de byte** — cada número y cada fragmento entrecomillado de un claim debe poder localizarse literalmente en las instantáneas vinculadas. Sin evidencia vinculada, o sin literal comprobable, el claim se marca `unverified`; evidencia vinculada que no puede confirmar ni desmentir los literales citados lo marca `insufficient`; una etiqueta cuyo valor difiere en la instantánea lo marca `disproven`, aunque el valor citado también aparezca en otra etiqueta; instantáneas manipuladas o ausentes lo marcan `contradicted`. Sin semántica, sin embeddings: solo comprobaciones de bytes auditables.
 - **Puente numérico opcional** — cuando un claim cita un dataset estructurado del workspace (CSV/JSON) y `dsh-data-quality` está montado, las citas se verifican con tolerancias mediante su contrato congelado `verifyCitations`; una discrepancia del dataset desmiente el claim.
 - **Evidencia DOI (sin red)** — los orígenes DOI se validan determinísticamente (estructura `10.xxxx/xxxx`, lista blanca de prefijos y juego de caracteres DOI); los DOI inválidos fallan ruidosamente. Se acepta metadato opcional de revista/año, y `requireJournalMetadata` solo restringe la evidencia DOI académica cuando está habilitado.
-- **Informes sellados versionados** — `<reportRoot>/<slug(topic)>/<YYYYMMDD-HHmmss>/report.md` + `manifest.json` + `verification.jsonl` + `disconfirmation.jsonl`; el hash de sellado es el SHA-256 del manifiesto, que a su vez lleva el hash del informe, los hashes de toda la evidencia y el hash de cada diario de auditoría.
+- **Informes sellados versionados y autónomos** — `<reportRoot>/<slug(topic)>/<YYYYMMDD-HHmmss>/` contiene `report.md`, `manifest.json`, `verification.jsonl`, `disconfirmation.jsonl` y, por defecto, el texto de la evidencia en `evidence/<sha256>`. El sello es el SHA-256 del manifiesto; el manifiesto lleva el hash del informe, los hashes de la evidencia, los hashes de los diarios y una lista `files` con hash y bytes de cada archivo sellado. El verificador rechaza archivos no registrados salvo los artefactos conocidos posteriores al sello.
 - **Reauditoría previa a la entrega e interceptación del sellado** — antes de sellar, cada claim vinculado se re-verifica sin conexión y se registra en `verification.jsonl`; el drift de veredicto, la evidencia vinculada manipulada o ausente, o un fallo de serialización del diario bloquean el sellado (falla ruidosamente, sin tunable).
 - **Libro de falsificación** — cada claim contradicho o desmentido se registra en `disconfirmation.jsonl` (claim + referencias de evidencia + motivo) y se lista en el apéndice del registro de falsificación del informe.
 - **Conocimiento negativo** — un claim desmentido se recuerda por su hash de contenido (`disproofs.jsonl`); el mismo texto re-reportado contra evidencia sin cambios se fuerza de nuevo a `disproven` y solo se re-verifica cuando la evidencia cambia.
 - **Bucle de verificación de solo lectura** — tras sellar, el respaldo determinista `verifySealedReport` (sin red, sin modelo) recalcula el sello y los hashes de auditoría y re-comprueba cada claim, escribiendo la sección de comprobación de máquina en `verifier-note.md`; con `ctx.jobs` montado también se lanza un trabajo de verificación de solo lectura que repite la misma comprobación determinista (no es una revisión del modelo).
-- **Evidencia anclada a sesión** — `evidence_add` acepta un `sessionRef` opcional (`sessionId` + `eventRange`, validado ruidosamente); el ancla se guarda y se registra en el Apéndice B, el manifiesto y `verification.jsonl`. La evidencia anclada a sesión se verifica honestamente como `unverified` (`la evidencia anclada a la sesión requiere una verificación manual en el registro de la sesión`).
+- **Evidencia anclada a sesión** — con `sessionRef` (`sessionId` + `eventRange`), omitir `content` hace que el opcional `ctx.sessionQuery` resuelva el rango en una proyección de texto determinista y versionada; el contenido inline debe aparecer literalmente en esa proyección. Sin `sessionQuery`, se exige contenido inline y el ancla queda honestamente `unverified` para revisión manual.
+- **Raíces por sesión** — `ledgerRoot`/`reportRoot` relativos se resuelven contra el workspace de la sesión llamante en cada llamada; Desktop y múltiples workspaces no comparten un ledger de perfil.
+- **Claims estructurados, archivos fuente, firma externa y advisory** — anotaciones opcionales `quantity`/`range`/`relation`/`derived`; preservación de bytes originales de `sourceFile` en el ledger con proyección de texto obligatoria; atestación Ed25519 detached opcional (`signature.json`) verificable con `--public-key`; revisión advisory no autoritativa opcional en `advisory-review.json` que nunca altera el sello ni el `ok`.
+- **Superficies humanas y de navegador** — `/research-report list|latest|verify|trail` a través de `ctx.commands` opcional, y una tarjeta de resultado opcional en `client.js` para `research_report`.
 - **Brechas honestas** — los claims no verificados, insuficientes, contradichos o desmentidos conservan una marca visible en el cuerpo del informe y se listan en el Apéndice A. Nada se aprueba en silencio.
 - **Sin bucle de deep-research** — la orquestación de recuperación se reutiliza deliberadamente: `ctx.web` para buscar/descargar, `ctx.jobs` para trabajos largos. La planificación y la síntesis quedan en el modelo (o en un plugin upstream).
 
 ### Superficie de herramientas
 
-- **`evidence_add({ origin, content?, title? })`** — registra una instantánea de evidencia. Con `content` el texto se guarda tal cual y se marca `originUnverified` (el origen es una afirmación); sin él, un origen URL se descarga mediante `ctx.web` y una ruta relativa del workspace se lee del disco (las lecturas nunca escapan del workspace), marcado `originVerified`. Devuelve el id de evidencia, el hash SHA-256 y la marca de procedencia.
-- **`research_report({ topic, title?, sections, claims, evidenceRefs, gather?, depth?, background? })`** — ensambla y sella un informe: valida (las referencias a claims no registrados se rechazan ruidosamente), verifica cada claim, renderiza `report.md` con marcas visibles, escribe `manifest.json` y devuelve el hash del sello. `gather: true` ejecuta UNA ronda de búsqueda sobre `ctx.web` y devuelve evidencia candidata capturada más una lista explícita de brechas; nunca ensambla automáticamente. `background: true` devuelve `{ kind: 'background', jobId }` mediante `ctx.jobs`.
+- **`evidence_add({ origin, content?, title?, sessionRef?, sourceFile? })`** — registra una instantánea de evidencia. Con `content` el texto se guarda tal cual y se marca `originUnverified`; sin él, un origen URL se descarga mediante `ctx.web`, una ruta relativa del workspace se lee del disco (las lecturas nunca escapan del workspace) o un `sessionRef` se proyecta mediante `ctx.sessionQuery`. `sourceFile` preserva además los bytes originales en el CAS de blobs del ledger y exige una proyección de texto. Devuelve id, hash SHA-256, procedencia, metadatos de source-file y estado del ancla.
+- **`research_report({ topic, title?, sections, claims, evidenceRefs, gather?, depth?, background? })`** — ensambla y sella un informe: valida, verifica cada claim, renderiza `report.md` con marcas visibles y referencias inline de claim/evidencia, escribe el manifiesto + lista de archivos y devuelve el hash del sello. Los claims aceptan anotaciones estructuradas opcionales. `gather: true` ejecuta UNA ronda de búsqueda sobre `ctx.web` y devuelve evidencia candidata más una lista explícita de brechas; nunca ensambla automáticamente. `background: true` devuelve `{ kind: 'background', jobId }` mediante `ctx.jobs`.
 - **`ledger_query({ claimId? | evidenceId? })`** — consultas de solo lectura de vínculos y veredictos; la evidencia se re-hashea al leer, de modo que una instantánea manipulada o ausente se reporta explícitamente. Sin id, devuelve un resumen del libro.
 - **`ctx.researchReport.assemble(request)`** — la superficie de servicio congelada para plugins hermanos (ver `src/service.ts`; protegida byte a byte por [`scripts/verify-frozen-contract.mjs`](scripts/verify-frozen-contract.mjs)).
+- **`/research-report list|latest|verify|trail`** — entrada humana opcional (sin turno de modelo) sobre el report root y el ledger de la sesión. Los métodos aditivos del provider (`addEvidence`, `verifyClaim`, `getEvidence`, `readEvidenceContent`, `getClaim`, `listEvidence`, `listClaims`, `summarize`) aceptan un `Session` opcional y reportan `apiVersion: 2` para esa superficie aditiva.
 
 ### Ejemplos
 
@@ -179,19 +183,20 @@ edge-case (no throw): isError=false; kind=sealed; verdicts[0]={"claimId":"c1","s
 El binario independiente (empaquetado como `lib/cli.js`, con cero importaciones de `@deepseek-ai`) audita cualquier directorio de informe sellado sin montar el plugin:
 
 ```sh
-dsh-research-verify --report <dir> [--seal <sha256>] [--ledger <dir>] [--format json|sarif]
+dsh-research-verify --report <dir> [--seal <sha256>] [--ledger <dir>] [--public-key <pem>] [--format json|sarif]
 ```
 
-- `--report <dir>` — el directorio del informe sellado (`manifest.json` + `report.md` + los diarios de auditoría).
+- `--report <dir>` — el directorio del informe sellado (`manifest.json` + `report.md` + los diarios + el paquete `evidence/` por defecto; opcionalmente `verifier-note.md`, `signature.json`, `advisory-review.json`).
 - `--seal <sha256>` — el hash de sello esperado contra el que comparar el hash del manifiesto recalculado. Omitido = se informa el hash recalculado sin comparación.
-- `--ledger <dir>` — la raíz del libro de evidencia (`objects/<sha256>` + `index.jsonl`), que habilita las re-comprobaciones byte a byte por claim. Omitido = las re-comprobaciones se saltan honestamente.
+- `--ledger <dir>` — la raíz del libro de evidencia (`objects/<sha256>` + `index.jsonl` + `blobs/<sha256>`). Los informes autónomos re-chequean claims sin él; hace falta para informes heredados/solo-hash y para comprobar blobs de fuente. Omitido y no autónomo = las re-comprobaciones se saltan honestamente.
+- `--public-key <pem>` — verifica la atestación Ed25519 `signature.json` sobre los bytes exactos del manifiesto. Los resultados de firma/advisory se reportan aparte y nunca cambian el `ok` determinista.
 - `--format` — `json` (por defecto) o `sarif` (SARIF 2.1.0).
 
-Recalcula el hash del sello (SHA-256 de `manifest.json`), el hash de `report.md` y los hashes de los diarios de auditoría, vuelve a ejecutar la comprobación byte a byte y de integridad de cada claim, y sale con código distinto de cero cuando falla cualquier comprobación ejecutada; las salidas JSON y SARIF también listan la evidencia `originUnverified`. Las mismas funciones `verifySealedReport` / `buildVerificationReport` / `renderSarif` / `renderVerificationJson` se exportan desde el paquete para uso como biblioteca.
+Recalcula el hash del sello (SHA-256 de `manifest.json`), los hashes de `report.md` y diarios, la lista de archivos del manifiesto y la comprobación byte a byte + integridad de cada claim; sale con código distinto de cero cuando falla cualquier comprobación determinista ejecutada. Las salidas JSON y SARIF también listan evidencia `originUnverified`, archivos no registrados, problemas de source blobs y resúmenes separados de firma/advisory. Las mismas funciones `verifySealedReport` / `buildVerificationReport` / `renderSarif` / `renderVerificationJson` se exportan para uso como biblioteca.
 
 ## Configuración
 
-Todos los ajustes son campos `Config` de Schemastery; los valores inválidos fallan ruidosamente al cargar el perfil. Las raíces relativas se resuelven contra el directorio de trabajo del harness (el workspace). `cordis.patch.yml` documenta cada clave en línea.
+Todos los ajustes son campos `Config` de Schemastery; los valores inválidos fallan ruidosamente al cargar el perfil. Las raíces relativas `ledgerRoot`/`reportRoot` se resuelven contra el workspace de la sesión llamante en cada llamada (con el cwd de lanzamiento como reserva); las raíces absolutas siguen siendo del host. `cordis.patch.yml` documenta cada clave en línea.
 
 Claves más usadas:
 
@@ -203,9 +208,10 @@ Claves más usadas:
 | `workspaceRoot` | *(directorio de trabajo de la sesión del host)* | Raíz para la evidencia por ruta; por defecto el directorio de la sesión y luego el cwd del harness. |
 | `maxEvidenceBytes` | `2097152` | Tope duro de bytes UTF-8 por instantánea de evidencia. |
 | `maxEvidencePerReport` | `200` | Tope duro de evidencias vinculadas a un informe. |
+| `includeEvidence` | `bound` | Copia el texto de la evidencia vinculada a `evidence/<sha256>` en el informe sellado; `none` deja solo hashes. |
 
 <details>
-<summary>Tabla de configuración completa (8 claves)</summary>
+<summary>Tabla de configuración completa (16 claves)</summary>
 
 | Clave | Predeterminado | Significado |
 | --- | --- | --- |
@@ -217,6 +223,14 @@ Claves más usadas:
 | `maxEvidencePerReport` | `200` | Tope duro de evidencias vinculadas a un informe. |
 | `fetchTimeoutMs` | `20000` | Plazo (ms) de cada `ctx.web` fetch durante la captura. |
 | `requireJournalMetadata` | `false` | Cuando es true, la evidencia de tipo DOI debe llevar nombre de revista y año de publicación al registrarse (si no, falla ruidosamente). |
+| `includeEvidence` | `bound` | Copia el texto de la evidencia vinculada a `evidence/<sha256>` en el informe sellado; `none` deja solo hashes. |
+| `maxBundleBytes` | `67108864` | Tope duro de bytes sellados por informe (incluida la evidencia empaquetada). |
+| `maxSourceFileBytes` | `16777216` | Tope duro de bytes de un sourceFile original preservado. |
+| `signingKeyPath` | `""` (o `DSH_RESEARCH_REPORT_SIGNING_KEY_PATH`) | Clave privada Ed25519 PEM opcional; al sellar escribe `signature.json` detached. La clave nunca se copia al informe. |
+| `advisoryEnabled` | `false` | Revisión de modelo opcional y no autoritativa; escribe `advisory-review.json` y envía el informe por `ctx.llm`. |
+| `advisoryTimeoutMs` | `60000` | Plazo (ms) de una llamada advisory al modelo. |
+| `advisoryMaxInputBytes` | `65536` | Tope de bytes del prompt advisory. |
+| `advisoryMaxOutputTokens` | `512` | Tope de tokens de salida por llamada advisory. |
 
 </details>
 
@@ -237,7 +251,7 @@ Ejemplo de override en el patch del perfil:
 <details>
 <summary>¿Dónde viven realmente el libro y los informes? ¿Qué pasa si los borro?</summary>
 
-Ambos están bajo las raíces configuradas: `ledgerRoot` (por defecto `.research-ledger`) y `reportRoot` (por defecto `research-reports`), resueltas contra el directorio de trabajo del harness cuando son relativas. Las instantáneas están direccionadas por contenido y son inmutables, y el mismo contenido se guarda una sola vez; si borras o reescribes un objeto, la comprobación de hash de la siguiente lectura falla, los claims vinculados se verifican como `contradicted` y `ledger_query` informa `integrity: missing`/`tampered`; nada se da por bueno en silencio.
+Ambos están bajo las raíces configuradas: `ledgerRoot` (por defecto `.research-ledger`) y `reportRoot` (por defecto `research-reports`), resueltas contra el workspace de la sesión llamante en cada llamada cuando son relativas. Las instantáneas están direccionadas por contenido y son inmutables, y el mismo contenido se guarda una sola vez; si borras o reescribes un objeto, la comprobación de hash de la siguiente lectura falla, los claims vinculados se verifican como `contradicted` y `ledger_query` informa `integrity: missing`/`tampered`; nada se da por bueno en silencio.
 
 </details>
 
@@ -258,7 +272,7 @@ No. `ctx.dataQuality` es opcional y se consulta con `ctx.get` en tiempo de llama
 <details>
 <summary>¿Cuánto cuesta en rendimiento?</summary>
 
-La verificación es puro trabajo de bytes: sin red, sin llamadas al modelo, lineal en el número de literales numéricos y entrecomillados de un claim y en el tamaño de las instantáneas vinculadas. La reauditoría previa al sellado es el mismo trabajo determinista repetido. La única espera externa es la captura de evidencia, acotada por `fetchTimeoutMs` (20000 ms por defecto); los informes largos pueden ejecutarse con `background: true` sobre `ctx.jobs`.
+La verificación determinista es puro trabajo de bytes: sin red, sin llamadas al modelo, lineal en el número de literales numéricos y entrecomillados de un claim y en el tamaño de las instantáneas vinculadas. La reauditoría previa al sellado es el mismo trabajo determinista repetido. La captura de evidencia está acotada por `fetchTimeoutMs` (20000 ms por defecto); los informes largos pueden ejecutarse con `background: true` sobre `ctx.jobs`. La revisión advisory opcional (apagada por defecto) es la única ruta que llama a un modelo y corre como trabajo separado no autoritativo.
 
 </details>
 
@@ -275,25 +289,28 @@ Es el diseño a nivel de byte: la comprobación integrada localiza literales num
 - **Límite de procedencia** — el direccionamiento por contenido demuestra «estos bytes no cambiaron», no «estos bytes vienen de este `origin`». Solo los bytes capturados por este paquete (fetch de ctx.web o lectura del workspace) son `originVerified`; el contenido en línea es `originUnverified` y se etiqueta así en el veredicto, el apéndice y la comprobación de máquina. No debe leerse como fuente verificada.
 - **Confinamiento al workspace** — las lecturas locales de evidencia se resuelven contra la raíz del workspace y rechazan escapes (ambos lados pasan por `path.resolve` antes de comparar).
 - **Configuración que falla ruidosamente** — los límites inválidos lanzan al montar; las referencias a claims no registrados, los ids de evidencia desconocidos y los conflictos id/contenido lanzan al ensamblar.
-- **Sin manejo de credenciales, sin red oculta** — la captura por URL pasa por `ctx.web` (la selección de proveedor y la taxonomía de errores quedan en el despliegue). El proveedor HTTP por defecto de DSH no restringe loopback, redes privadas ni metadatos de nube; para limitarlos usa confinamiento de red o una política `tools/pre-execute` que cubra `evidence_add` y `research_report`, no solo `web_fetch`.
+- **Sin manejo de credenciales, sin red oculta** — la captura por URL pasa por `ctx.web`; la revisión advisory opcional usa la ruta `ctx.llm` ya configurada y solo envía el borrador/claims cuando se habilita explícitamente. El proveedor HTTP por defecto de DSH no restringe loopback, redes privadas ni metadatos de nube; para limitarlos usa confinamiento de red o una política `tools/pre-execute` que cubra `evidence_add` y `research_report`, no solo `web_fetch`.
 - **Registros reversibles** — cada contribución pasa por `ctx.effect()` / `register()`, de modo que la desinstalación y la recarga en caliente quedan limpias.
 
 ## Permisos y datos
 
-`dsh-research-report` solo consume seams públicos: `ctx.tools`, `ctx.systemPrompt` y, opcionalmente, `ctx.web` / `ctx.jobs` / `ctx.dataQuality` (consultados con `ctx.get` en tiempo de llamada, nunca inyectados). Solo escribe dentro de las raíces configuradas del libro y de los informes (ambas por defecto directorios locales del workspace), lee archivos del workspace solo dentro del workspace y llega a la red exclusivamente por el seam web del harness, nunca con un `fetch` directo. Las instantáneas de evidencia son inmutables y direccionadas por contenido; los registros de claims son inmutables; los veredictos solo se añaden.
+`dsh-research-report` solo consume seams públicos: `ctx.tools`, `ctx.systemPrompt` y, opcionalmente, `ctx.web` / `ctx.jobs` / `ctx.dataQuality` / `ctx.commands` / `ctx.sessionQuery` / `ctx.llm` / `ctx.workingDirectory` / `ctx.agents` (consultados con `ctx.get` en tiempo de llamada, nunca inyectados). Solo escribe dentro de las raíces configuradas del libro y de los informes (las relativas se resuelven por sesión), lee archivos del workspace solo dentro del workspace, llega a la red por el seam web y la única llamada a modelo es la revisión advisory explícita por `ctx.llm`. Las instantáneas, source blobs y registros de claims son inmutables; los veredictos solo se añaden.
 
-- **Permisos declarados en el manifiesto**: `fs:workspace-write`, `network:ctx-web-only`, `session:read`, `session:write`, `native-code:none` (ver el bloque `dshWorkshop` de `package.json`).
+- **Permisos declarados en el manifiesto**: `fs:workspace-write`, `network:ctx-web-only`, `network:ctx-llm`, `session:read`, `session:write`, `native-code:none` (ver el bloque `dshWorkshop` de `package.json`).
 - **Eventos de sesión**: el plugin declara `research-report/evidence`, `research-report/verify` y `research-report/seal`, pero la persistencia de DSH solo conoce su conjunto de eventos generado en el repositorio y no ofrece registro de nombres de eventos externos. Los diarios del libro son el único registro durable autoritativo (ver Limitaciones conocidas).
 
 ## Limitaciones conocidas
 
 - **A nivel de byte, no semántico** — la comprobación integrada localiza literales numéricos y entrecomillados de forma literal; los claims parafraseados sin un literal comprobable se verifican como `unverified`, y una etiqueta cuyo valor difiere en la instantánea se lee como `disproven`, aunque el número citado también aparezca bajo otra etiqueta. Es una elección deliberada de la v1 (auditable antes que ingenioso).
 - **La verdad del origen no se reconstruye offline** — la evidencia `originUnverified` solo demuestra que sus bytes no cambiaron. `originVerified` debe establecerse en el primer registro mediante un fetch de ctx.web o una lectura del workspace; volver a registrar el mismo contenido reutiliza el registro existente (una captura posterior no actualiza la marca en silencio).
-- **El sello es autoemitido, no un ancla de confianza externa.** `sealHash` es solo el SHA-256 de `manifest.json`: demuestra que el directorio del informe no cambió desde el sellado, no quién lo selló ni cuándo. Cualquiera que pueda escribir en el directorio puede reescribir el manifiesto y recalcular un sello coincidente. Las claves de firma, las marcas de tiempo de terceros y los registros de transparencia quedan fuera de alcance; pasa `--seal` desde un canal de confianza independiente si necesitas una referencia externa.
+- **El sello es autoemitido salvo que distribuyas una clave pública externa.** `sealHash` es solo el SHA-256 de `manifest.json`: demuestra que el manifiesto y los archivos sellados listados no cambiaron, no quién lo selló ni cuándo. La firma Ed25519 opcional `signature.json` vincula los bytes del manifiesto a una clave configurada, pero solo es un ancla externa si la clave pública llega al verificador por un canal independiente. Marcas de tiempo de terceros y registros de transparencia quedan fuera de alcance; pasa `--seal` y/o `--public-key` desde un canal independiente.
+- **Los artefactos posteriores al sello quedan fuera del sello** — `verifier-note.md`, `signature.json` y `advisory-review.json` se escriben o añaden después de sellar; la lista del manifiesto exige todos los archivos sellados y rechaza los no registrados, salvo esos artefactos conocidos. Los hallazgos advisory son opinión del modelo y nunca cambian el veredicto, el manifiesto ni `ok`.
 - **Los informes con cero claims se verifican de forma vacua.** El verificador solo rechequea los claims presentes; un informe sellado sin claims reporta `claimsChecked: 0` y puede aun devolver `ok: true` cuando los hashes y las secciones coinciden. Trata `claimsChecked: 0` como «no se comprobó nada», no como garantía positiva; sin un sello esperado de confianza independiente no se detecta una reescritura autoconsistente.
 - **Los eventos de sesión externos nunca llegan al log del host** — `KNOWN_SESSION_EVENT_TYPES` de DSH 0.3.0-rc.2 solo contiene tipos del repositorio; los eventos de plugins downstream quedan fuera por construcción, el registro de nombres de eventos fue rechazado y el `appendPluginRecord` interno está restringido a paquetes experimentales del repositorio. Por eso los eventos `research-report/*` no persisten en una instalación externa normal; los diarios del libro son siempre la fuente durable de verdad.
 - **El proveedor HTTP por defecto no restringe objetivos privados** — el `dsh-base` distribuido monta `web-fetch-http`, cuyo proveedor HTTP alcanza loopback, redes privadas y metadatos de nube; limitarlo requiere confinamiento de red o una política `tools/pre-execute` que cubra `evidence_add` y `research_report`.
-- **Alcance de un solo workspace** — las raíces del libro y de los informes se resuelven contra el directorio de trabajo del harness al montar; los despliegues multi-workspace deben configurar raíces absolutas por perfil.
+- **Execution host local only** — las cuatro herramientas de archivos omiten `host` a propósito, así que el pipeline de herramientas de DSH rechaza un target remoto antes del despacho; una llamada de servicio/comando que observa una selección remota falla con `REMOTE_HOST_UNSUPPORTED`. El plugin no escribe ledgers ni informes en una máquina remota.
+- **Los servicios opcionales cambian la superficie** — los anclajes de sesión requieren `ctx.sessionQuery`; `/research-report` requiere `ctx.commands`; la revisión advisory requiere `ctx.llm` + `ctx.jobs` y una ruta de modelo capturada. Su ausencia falla cerrada o produce un archivo advisory skipped explícito.
+- **Los source blobs preservados viven en el ledger** — los bytes de `sourceFile` están en `<ledgerRoot>/blobs/<sha256>` y por defecto no se copian al directorio del informe; los claims siguen vinculando la proyección de texto obligatoria. No hay extractor de texto integrado para PDF/Office/imágenes: la proyección la aporta el llamador.
 
 ## Interoperabilidad con otros plugins DSH
 
@@ -301,9 +318,9 @@ Este plugin no compite estructuralmente por los recursos de otro plugin:
 
 - **Una sola clave de servicio, `ctx.researchReport`** — la aporta la Service Definition de `src/service.ts`; no se registra una segunda clave de servicio.
 - **Sin listeners waterfall** — el plugin no registra ningún listener `ctx.on()`, así que no participa en ninguna cadena de eventos sensible al orden; si algún día se añade uno, la rama de allow/passthrough DEBE llamar a `next()`.
-- **Sin rutas HTTP ni superficie de cliente** — no hay prefijo `webServer` ni slot de cliente; es un plugin puramente host (el repositorio no tiene `client/`).
+- **Sin rutas HTTP; una tarjeta de resultado de navegador opcional** — el repositorio no tiene prefijo `webServer`. `client.js` es un módulo de cliente DSH opcional que solo registra la tarjeta `tool.call.toolview` para `research_report`; no añade rutas de servidor ni herramientas de agente.
 - **La capa de patch solo inserta su propia fila** — el patch del bundle inserta `dsh-research-report` y nunca sobrescribe el `config` de una fila integrada.
-- **Los hermanos opcionales se consultan bajo demanda** — `ctx.web` / `ctx.jobs` / `ctx.dataQuality` se resuelven con `ctx.get` en tiempo de llamada; cuando faltan, la ruta afectada falla ruidosamente con una razón explícita en lugar de tomar otro camino en silencio.
+- **Los hermanos opcionales se consultan bajo demanda** — `ctx.web` / `ctx.jobs` / `ctx.dataQuality` / `ctx.commands` / `ctx.sessionQuery` / `ctx.llm` se resuelven con `ctx.get` en tiempo de llamada; cuando faltan, la ruta afectada falla ruidosamente o escribe un archivo advisory/estado skipped explícito en lugar de tomar otro camino en silencio.
 - **Los contratos congelados tienen puerta** — `ctx.researchReport.assemble` (`src/service.ts`) y `CitationCheck*` (`src/verify.ts`) son bloques congelados byte a byte compartidos con plugins hermanos, y `scripts/verify-frozen-contract.mjs` vigila la deriva en CI.
 
 ## Compatibilidad
@@ -312,10 +329,12 @@ Este plugin no compite estructuralmente por los recursos de otro plugin:
 | --- | --- |
 | Harness | DeepSeek Harness `dsh-v0.3.0-rc.2` (verificado 2026-12-15); `engines.dsh`: `>=0.2.2-0 <0.4.0-0`; los rangos de peers DSH están en `package.json`. |
 | Node | `^24.22.3 \|\| >=26.13.1`, solo ESM (`"type": "module"`) |
-| Plataformas | Dondequiera que corra DSH (host puro; la red solo se alcanza por `ctx.web`) |
-| Modelo | Modelos de texto totalmente soportados; la verificación es comparación de bytes, sin capacidad de modelo extra |
+| Plataformas | Dondequiera que corra DSH (herramientas host + tarjeta de navegador opcional; red por `ctx.web` y advisory opcional por `ctx.llm`) |
+| Modelo | Modelos de texto totalmente soportados; la verificación determinista es comparación de bytes y no necesita modelo. La revisión advisory opcional usa la ruta de modelo capturada de la sesión. |
 
-Dependencias peer: `@deepseek-ai/cordis ^4.0.5-alpha.1 || ~4.2.0-alpha.3`, `@deepseek-ai/schemastery ^3.18.5-alpha.1 || ~3.20.0-alpha.3`, y `@deepseek-ai/dsh-session`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-system-prompt`, `@deepseek-ai/dsh-web`, `@deepseek-ai/dsh-jobs` (rangos en `package.json`). Hermanos opcionales (nunca obligatorios): `ctx.web` para captura, `ctx.jobs` para ensamblado en segundo plano, `ctx.dataQuality` para cruce de citas de datasets.
+Dependencias peer: `@deepseek-ai/cordis ^4.0.5-alpha.1 || ~4.2.0-alpha.3`, `@deepseek-ai/schemastery ^3.18.5-alpha.1 || ~3.20.0-alpha.3`, y `@deepseek-ai/dsh-session`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-system-prompt`, `@deepseek-ai/dsh-web`, `@deepseek-ai/dsh-jobs` y el opcional `@deepseek-ai/dsh-commands` (rangos en `package.json`). Hermanos opcionales (nunca obligatorios): `ctx.web` para captura, `ctx.jobs` para trabajos, `ctx.commands` para `/research-report`, `ctx.sessionQuery` para anclajes, `ctx.llm` para advisory, `ctx.dataQuality` para cruce de citas.
+
+Nota de historial de versiones: npm omitió `0.4.8`–`0.4.12` mientras existían tags/releases en GitHub; esas versiones no se republican retroactivamente. `0.5.0` es la versión local de funciones con este trabajo; publicarla requiere autorización explícita.
 
 ## Ecosistema y calidad
 

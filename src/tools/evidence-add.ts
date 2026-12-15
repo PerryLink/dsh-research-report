@@ -9,6 +9,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { CaptureError } from '../gather.ts'
 import { ResearchReportError } from '../provider-local.ts'
 import type { LocalResearchReportService } from '../provider-local.ts'
+import type { SourceFileMetadata } from '../service.ts'
 
 /** The canonical success value. */
 interface EvidenceAddSuccess {
@@ -32,6 +33,12 @@ interface EvidenceAddSuccess {
   originTruncated?: true
   /** Decoded body kind of a captured web response. */
   originContentKind?: 'html' | 'text'
+  /** True when the sessionRef range was resolved through ctx.sessionQuery and checked. */
+  sessionRefVerified?: true
+  /** Deterministic projection version used for a verified sessionRef. */
+  sessionProjectionVersion?: string
+  /** Original source file preserved in the ledger's binary CAS. */
+  sourceFile?: SourceFileMetadata
 }
 
 /** The canonical domain-failure value (capability absence still throws). */
@@ -62,6 +69,18 @@ const OUTPUT_SCHEMA = {
     originStatus: { type: 'integer' },
     originTruncated: { type: 'boolean' },
     originContentKind: { type: 'string', enum: ['html', 'text'] },
+    sessionRefVerified: { type: 'boolean' },
+    sessionProjectionVersion: { type: 'string' },
+    sourceFile: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        path: { type: 'string', required: true },
+        sha256: { type: 'string', required: true },
+        bytes: { type: 'integer', required: true },
+        mediaType: { type: 'string' },
+      },
+    },
     error: {
       type: 'object',
       additionalProperties: false,
@@ -84,7 +103,9 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
     description: [
       'Register one evidence snapshot in the verifiable research ledger (dsh-research-report).',
       '',
-      'Pass `content` inline when you already hold the text; otherwise the origin is captured for you — a URL is fetched through the harness web capability (ctx.web), a workspace-relative path is read from disk. Snapshots are content-addressed and immutable: the same content is stored once, and any later byte change is detected as tampering during verification.',
+      'Pass `content` inline when you already hold the text; otherwise the origin is captured for you — a URL is fetched through the harness web capability (ctx.web), a workspace-relative path is read from disk. With `sessionRef`, omit `content` to capture the deterministic projection of that event range through the optional ctx.sessionQuery service; if you supply `content` with `sessionRef`, it must appear verbatim in that projection. Snapshots are content-addressed and immutable: the same content is stored once, and any later byte change is detected as tampering during verification.',
+      '',
+      'For binary or Office/PDF sources, pass `sourceFile` (workspace-relative) to preserve the original bytes in the ledger blob CAS while `content` carries their text projection; claims bind the text projection, and a source without a text projection fails closed.',
       '',
       'Provenance is recorded honestly: content captured from the origin is marked `originVerified`; inline content is marked `originUnverified` because the ledger proves the bytes are unchanged, not that they came from the stated origin.',
       '',
@@ -98,7 +119,7 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
       },
       content: {
         type: 'string',
-        description: 'The verbatim snapshot text. When omitted, the origin is captured (URL fetched / file read); DOI evidence requires inline content.',
+        description: 'The verbatim snapshot text. When omitted, the origin is captured (URL fetched / file read), or the sessionRef range is projected when ctx.sessionQuery is mounted; DOI evidence requires inline content unless sessionRef captures it.',
       },
       title: {
         type: 'string',
@@ -127,7 +148,11 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
             },
           },
         },
-        description: 'Optional session-event anchor (sessionId + eventRange). It requires inline `content`; session-anchored evidence verifies as unverified (manual session-log review).',
+        description: 'Optional session-event anchor (sessionId + eventRange). With ctx.sessionQuery mounted, omitting `content` captures the deterministic event-range projection; inline `content` must appear verbatim in that projection. Without the service, inline content is required and the anchor remains unverified (manual session-log review).',
+      },
+      sourceFile: {
+        type: 'string',
+        description: 'Optional workspace-relative original file (PDF, Office, image, CSV, …). Its exact bytes are stored in ledger/blobs and its metadata is sealed; `content` must still carry the text projection used by claims.',
       },
     },
     output: {
@@ -148,6 +173,8 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
             ...(result.originContentKind === undefined ? [] : [`content kind: ${result.originContentKind}`]),
             ...(result.originTruncated === true ? ['capture: TRUNCATED by the fetch provider — claims are checked against the stored partial bytes'] : []),
             ...(result.requestedOrigin === undefined ? [] : [`requested origin: ${result.requestedOrigin} (final origin above)`]),
+            ...(result.sessionRefVerified === true ? [`session anchor: VERIFIED against the session log (${result.sessionProjectionVersion ?? 'projection'})`] : []),
+            ...(result.sourceFile === undefined ? [] : [`source file: ${result.sourceFile.path} (sha256 ${result.sourceFile.sha256}, ${result.sourceFile.bytes} bytes${result.sourceFile.mediaType === undefined ? '' : `, ${result.sourceFile.mediaType}`})`]),
             `bytes: ${result.bytes}`,
           ].join('\n'),
         }]
@@ -157,12 +184,6 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
       exec.signal.throwIfAborted()
       const session = exec.agent?.session
       try {
-        if (args.sessionRef !== undefined && args.content === undefined) {
-          throw new ResearchReportError(
-            'INVALID_SESSION_REF',
-            'sessionRef requires inline content; auto-capture from the session log is not available in this build',
-          )
-        }
         const added = args.content !== undefined
           ? await service.addEvidence(
             {
@@ -172,9 +193,31 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
               ...(args.journal === undefined ? {} : { journal: args.journal }),
               ...(args.year === undefined ? {} : { year: args.year }),
               ...(args.sessionRef === undefined ? {} : { sessionRef: args.sessionRef }),
+              ...(args.sourceFile === undefined ? {} : { sourceFile: args.sourceFile }),
             },
             session,
           )
+          : args.sessionRef !== undefined
+            ? await service.addEvidence(
+              {
+                title: args.title ?? args.origin,
+                origin: args.origin,
+                ...(args.journal === undefined ? {} : { journal: args.journal }),
+                ...(args.year === undefined ? {} : { year: args.year }),
+                sessionRef: args.sessionRef,
+                ...(args.sourceFile === undefined ? {} : { sourceFile: args.sourceFile }),
+              },
+              session,
+            )
+          : args.sourceFile !== undefined
+            ? await service.addEvidence(
+              {
+                title: args.title ?? args.origin,
+                origin: args.origin,
+                sourceFile: args.sourceFile,
+              },
+              session,
+            )
           : await service.captureAndRegister(args.origin, args.title, exec.signal, session)
         return {
           ok: true as const,
@@ -191,6 +234,9 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
           ...(added.record.originStatus === undefined ? {} : { originStatus: added.record.originStatus }),
           ...(added.record.originTruncated === true ? { originTruncated: true as const } : {}),
           ...(added.record.originContentKind === undefined ? {} : { originContentKind: added.record.originContentKind }),
+          ...(added.record.sessionRefVerified === true ? { sessionRefVerified: true as const } : {}),
+          ...(added.record.sessionProjectionVersion === undefined ? {} : { sessionProjectionVersion: added.record.sessionProjectionVersion }),
+          ...(added.record.sourceFile === undefined ? {} : { sourceFile: added.record.sourceFile }),
         }
       } catch (error) {
         // The web capability being absent for a URL origin is a deployment

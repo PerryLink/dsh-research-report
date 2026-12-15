@@ -60,6 +60,18 @@ const evidenceViewSchema = {
     originStatus: { type: 'integer' },
     originTruncated: { type: 'boolean' },
     originContentKind: { type: 'string', enum: ['html', 'text'] },
+    sessionRefVerified: { type: 'boolean' },
+    sessionProjectionVersion: { type: 'string' },
+    sourceFile: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        path: { type: 'string', required: true },
+        sha256: { type: 'string', required: true },
+        bytes: { type: 'integer', required: true },
+        mediaType: { type: 'string' },
+      },
+    },
     sessionRef: {
       type: 'object',
       additionalProperties: false,
@@ -87,6 +99,52 @@ const claimViewSchema = {
     text: { type: 'string', required: true },
     evidenceIds: { type: 'array', required: true, items: { type: 'string' } },
     dataset: { type: 'string' },
+    structure: {
+      oneOf: [
+        {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            kind: { type: 'string', required: true, enum: ['quantity'] },
+            value: { type: 'number', required: true },
+            unit: { type: 'string' },
+            subject: { type: 'string' },
+          },
+        },
+        {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            kind: { type: 'string', required: true, enum: ['range'] },
+            min: { type: 'number', required: true },
+            max: { type: 'number', required: true },
+            unit: { type: 'string' },
+            subject: { type: 'string' },
+          },
+        },
+        {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            kind: { type: 'string', required: true, enum: ['relation'] },
+            subject: { type: 'string', required: true },
+            predicate: { type: 'string', required: true },
+            object: { type: 'string', required: true },
+          },
+        },
+        {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            kind: { type: 'string', required: true, enum: ['derived'] },
+            operator: { type: 'string', required: true, enum: ['sum', 'difference', 'product', 'ratio'] },
+            inputs: { type: 'array', required: true, items: { type: 'number' } },
+            value: { type: 'number', required: true },
+            unit: { type: 'string' },
+          },
+        },
+      ],
+    },
     verdict: {
       type: 'object',
       additionalProperties: false,
@@ -136,6 +194,8 @@ function renderValue(value: LedgerQueryValue): { type: 'text'; text: string }[] 
         ...(item.originContentKind === undefined ? [] : [`  content kind: ${item.originContentKind}`]),
         ...(item.originTruncated === true ? ['  truncation: TRUNCATED by the fetch provider (claims use the stored partial bytes)'] : []),
         ...(item.requestedOrigin === undefined ? [] : [`  requested origin: ${item.requestedOrigin} (final origin above)`]),
+        ...(item.sessionRefVerified === true ? [`  session anchor: VERIFIED (${item.sessionProjectionVersion ?? 'projection'})`] : []),
+        ...(item.sourceFile === undefined ? [] : [`  source file: ${item.sourceFile.path} (sha256 ${item.sourceFile.sha256}, ${item.sourceFile.bytes} bytes${item.sourceFile.mediaType === undefined ? '' : `, ${item.sourceFile.mediaType}`})`]),
       ]
       if (item.integrity !== 'ok') {
         lines.push(`  WARNING: the stored bytes no longer match the indexed hash — any claim bound to this evidence verifies as contradicted`)
@@ -148,6 +208,7 @@ function renderValue(value: LedgerQueryValue): { type: 'text'; text: string }[] 
         `claim ${claim.id}`,
         `  text: ${claim.text}`,
         `  evidence: ${claim.evidenceIds.join(', ') || '(none)'}`,
+        ...(claim.structure === undefined ? [] : [`  structure: ${JSON.stringify(claim.structure)}`]),
       ]
       if (claim.dataset !== undefined) lines.push(`  dataset: ${claim.dataset}`)
       if (claim.verdict === undefined) {
@@ -196,22 +257,23 @@ export function makeLedgerQueryTool(service: LocalResearchReportService) {
     },
     async execute(args, exec): Promise<LedgerQueryValue> {
       exec.signal.throwIfAborted()
+      const session = exec.agent?.session
       if (args.claimId !== undefined) {
-        const claim = await service.getClaim(args.claimId)
+        const claim = await service.getClaim(args.claimId, session)
         return claim === undefined
           ? { kind: 'not-found', message: `no claim "${args.claimId}" in the ledger` }
           : { kind: 'claim', claim }
       }
       if (args.evidenceId !== undefined) {
-        const evidence = await service.getEvidence(args.evidenceId)
+        const evidence = await service.getEvidence(args.evidenceId, session)
         return evidence === undefined
           ? { kind: 'not-found', message: `no evidence "${args.evidenceId}" in the ledger` }
           : { kind: 'evidence', evidence }
       }
       const [summary, evidence, claims] = await Promise.all([
-        service.summarize(),
-        service.listEvidence(),
-        service.listClaims(),
+        service.summarize(session),
+        service.listEvidence(session),
+        service.listClaims(session),
       ])
       return {
         kind: 'summary',

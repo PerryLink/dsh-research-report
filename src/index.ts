@@ -8,8 +8,9 @@
  *
  * One package carries the complete capability seam: `service.ts` is the
  * Service Definition (`ctx.researchReport`, with the byte-frozen assemble
- * contract), `provider-local.ts` is the local Provider, and `tools/` the
- * model-facing Consumers.
+ * contract), `provider-local.ts` is the local Provider, `tools/` the
+ * model-facing Consumers, and `commands.ts` / `client.js` the optional human
+ * and browser surfaces.
  *
  * Function plugin — no default export (the Loader unwraps
  * `exports.default ?? exports`, and a stray default would discard
@@ -26,6 +27,7 @@ import { makeEvidenceAddTool } from './tools/evidence-add.ts'
 import { makeLedgerQueryTool } from './tools/ledger-query.ts'
 import { makeResearchTrailTool } from './tools/research-trail.ts'
 import { makeResearchReportTool } from './tools/research-report.ts'
+import { registerResearchReportCommands } from './commands.ts'
 
 export const name = 'research-report'
 
@@ -40,7 +42,7 @@ export const inject = ['tools', 'systemPrompt']
 export { Config, resolveConfig } from './config.ts'
 export type { ResolvedConfig } from './config.ts'
 export { VERSION } from './version.ts'
-export { ResearchReportService } from './service.ts'
+export { ResearchReportService, RESEARCH_REPORT_SIBLING_API_VERSION } from './service.ts'
 export type {
   AddEvidenceInput,
   AssembleContext,
@@ -49,6 +51,7 @@ export type {
   AssembleReportResult,
   ClaimRegistration,
   ClaimVerdict,
+  ClaimStructure,
   ClaimView,
   EvidenceInput,
   EvidenceIntegrity,
@@ -57,6 +60,7 @@ export type {
   LedgerSummary,
   ReportSectionInput,
   SessionRef,
+  SourceFileMetadata,
   StoredVerdict,
   VerdictStatus,
 } from './service.ts'
@@ -109,14 +113,22 @@ export {
   toWorkspaceRelative,
 } from './gather.ts'
 export type { CaptureDeps, GatherCandidate, GatherOutcome } from './gather.ts'
+export { SESSION_PROJECTION_VERSION, projectSessionEvents } from './session-evidence.ts'
+export { ADVISORY_FILE, ADVISORY_SCHEMA, buildAdvisoryPrompt, parseAdvisoryOutput, serializeAdvisoryReview } from './advisory.ts'
+export type { AdvisoryFinding, AdvisoryInputSummary, AdvisoryPrompt, AdvisoryReview, AdvisoryStatus } from './advisory.ts'
+export { combineStructureOutcome, validateClaimStructure, verifyClaimStructure } from './structured-claims.ts'
+export { SIGNATURE_SCHEMA, publicKeyFingerprint, signManifestText, verifyManifestSignature } from './signature.ts'
+export type { SignatureFile, SignatureVerification } from './signature.ts'
+export { manifestHasBundledEvidence } from './verify-sealed.ts'
 export { renderMachineCheckMarkdown, verifySealedReport, SARIF_SCHEMA, VERIFIER_TOOL, buildVerificationReport, renderVerificationJson, renderSarif } from './verify-sealed.ts'
-export type { SealedVerificationClaim, SealedVerificationDeps, SealedVerificationResult, VerificationReport } from './verify-sealed.ts'
+export type { AdvisoryReport, SealedVerificationClaim, SealedVerificationDeps, SealedVerificationResult, SignatureReport, VerificationReport } from './verify-sealed.ts'
 export { LocalResearchReportService, ResearchReportError, SealBlockedError } from './provider-local.ts'
+export type { SealedReportScan, SealedReportSummary } from './provider-local.ts'
 
 /** The short prompt section: one role statement plus the workflow. */
 const PROMPT_SECTION = [
   'You have a verifiable research-report engine (dsh-research-report) whose reports prove every claim against stored evidence bytes.',
-  'When asked for a research deliverable: register evidence snapshots with evidence_add (URL, DOI, or workspace path; DOI evidence needs inline content plus optional journal/year), then call research_report with sections whose paragraphs cite claim ids bound to those evidence ids. Every claim is verified against the stored snapshot bytes; unverified, insufficient, contradicted, or disproven claims stay visibly marked in the sealed report — never paper over them. ledger_query reads bindings and verdicts back; research_trail renders the full claim → evidence → verdict trail for review.',
+  'When asked for a research deliverable: register evidence snapshots with evidence_add (URL, DOI, or workspace path; DOI evidence needs inline content plus optional journal/year; a sessionRef can capture a session event range through ctx.sessionQuery), then call research_report with sections whose paragraphs cite claim ids bound to those evidence ids. Every claim is verified against the stored snapshot bytes; unverified, insufficient, contradicted, or disproven claims stay visibly marked in the sealed report — never paper over them. ledger_query reads bindings and verdicts back; research_trail renders the full claim → evidence → verdict trail for review. After sealing, if a present tool is available, present the report and manifest files so the UI lists both deliverables.',
 ].join('\n')
 
 /**
@@ -142,6 +154,12 @@ export function apply(ctx: Context, config: Config): void {
   ctx.effect(() => ctx.tools.register(makeResearchReportTool({ ctx, service })), 'research-report: research_report tool')
   ctx.effect(() => ctx.tools.register(makeLedgerQueryTool(service)), 'research-report: ledger_query tool')
   ctx.effect(() => ctx.tools.register(makeResearchTrailTool(service)), 'research-report: research_trail tool')
+
+  // Optional human command surface: active only when the composition mounts
+  // ctx.commands, so service-only profiles keep the same inject contract.
+  ctx.inject(['commands'], (commandCtx) => {
+    registerResearchReportCommands(commandCtx, service)
+  })
 
   ctx.systemPrompt.section({
     name: 'dsh-research-report:workflow',

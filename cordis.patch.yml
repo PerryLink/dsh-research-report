@@ -2,8 +2,9 @@
 #
 # Every key below is a Config field (Schemastery schema); invalid values fail
 # the profile load loudly. See README.md "Configuration" for the full table.
-# The plugin writes only inside the workspace (ledger + sealed reports), so it
-# defaults to enabled.
+# The plugin is local-only: the ledger and sealed reports live under each
+# calling session's workspace root; an optional external signing key is read
+# only when signing is configured. It defaults to enabled.
 - insert:
     - id: dsh-research-report
       name: dsh-research-report
@@ -11,10 +12,12 @@
         # Master switch. On by default; `false` mounts nothing at all.
         enabled: true
         # Evidence ledger directory (content-addressed objects + JSONL index),
-        # resolved against the harness working directory when relative.
+        # resolved against the calling session's workspace root when relative
+        # (the launch working directory when there is no session).
         ledgerRoot: .research-ledger
         # Sealed-report root; each assemble writes
         # <reportRoot>/<slug(topic)>/<YYYYMMDD-HHmmss>/{report.md,manifest.json}.
+        # Relative roots are resolved per calling session like ledgerRoot.
         reportRoot: research-reports
         # Hard cap on one evidence snapshot's UTF-8 byte size.
         maxEvidenceBytes: 2097152
@@ -26,3 +29,27 @@
         # name and publication year at registration, otherwise it fails loud.
         # Defaults to false so non-academic evidence is never gated.
         requireJournalMetadata: false
+        # Bundle bound evidence content under evidence/<sha256> in the sealed
+        # report directory so the report can be verified offline without the
+        # workspace ledger. Set "none" to keep reports hash-only.
+        includeEvidence: bound
+        # Hard cap on the total sealed-file bytes of one report (including
+        # bundled evidence). Sealing is blocked when the report exceeds it.
+        maxBundleBytes: 67108864
+        # Hard cap on one preserved original source file's byte size (the
+        # evidence text snapshot has its own maxEvidenceBytes cap).
+        maxSourceFileBytes: 16777216
+        # Optional path to a PEM-encoded Ed25519 private key. When set, sealing
+        # writes a detached signature.json; the key itself is never copied into
+        # the report. The env var DSH_RESEARCH_REPORT_SIGNING_KEY_PATH is used
+        # when this field is omitted. Omit to disable external signing.
+        signingKeyPath: ""
+        # Optional NON-authoritative model review after sealing. Default off.
+        # When enabled and a session route + ctx.llm + ctx.jobs are available, a
+        # one-shot job writes advisory-review.json beside the report; findings
+        # never enter the manifest, verdicts, or deterministic verifier result.
+        advisoryEnabled: false
+        # Deadline and byte/token caps for the advisory model call.
+        advisoryTimeoutMs: 60000
+        advisoryMaxInputBytes: 65536
+        advisoryMaxOutputTokens: 512

@@ -9,7 +9,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { EvidenceLedger, LedgerError, sha256Of } from '../src/ledger.ts'
+import { EvidenceLedger, LedgerError, sha256Of, sha256OfBytes } from '../src/ledger.ts'
 
 const roots: string[] = []
 afterEach(async () => {
@@ -31,6 +31,20 @@ const SAMPLE = {
 }
 
 describe('EvidenceLedger', () => {
+  it('stores source blobs content-addressed and re-hashes every read', async () => {
+    const { ledger, root } = await freshLedger()
+    const bytes = Buffer.from([0, 1, 2, 3, 255])
+    const hash = await ledger.putBlob(bytes)
+    expect(hash).toBe(sha256OfBytes(bytes))
+    expect(await ledger.readBlob(hash)).toEqual({ bytes: 5, integrity: 'ok' })
+    expect(await ledger.putBlob(bytes)).toBe(hash)
+    await writeFile(path.join(root, 'ledger', 'blobs', hash), Buffer.from([9]))
+    expect(await ledger.readBlob(hash)).toEqual({ bytes: 1, integrity: 'tampered' })
+    await expect(ledger.putBlob(bytes)).rejects.toThrow(/content address/u)
+    await expect(ledger.readBlob('../escape')).rejects.toThrow(/refusing/u)
+    expect(await ledger.readBlob('0'.repeat(64))).toEqual({ bytes: 0, integrity: 'missing' })
+  })
+
   it('stores snapshots content-addressed and derives ev-<hash12> ids', async () => {
     const { ledger } = await freshLedger()
     const outcome = await ledger.putEvidence(SAMPLE)

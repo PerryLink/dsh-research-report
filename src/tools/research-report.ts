@@ -33,6 +33,9 @@ interface SealedValue {
   evidenceCount: number
   driftCount: number
   truncatedEvidenceCount: number
+  bundledEvidenceCount: number
+  signatureFile?: string
+  advisoryFile?: string
 }
 
 /** The background branch: the typed job handle. */
@@ -98,6 +101,9 @@ const OUTPUT_SCHEMA = {
     evidenceCount: { type: 'integer' },
     driftCount: { type: 'integer' },
     truncatedEvidenceCount: { type: 'integer' },
+    bundledEvidenceCount: { type: 'integer' },
+    signatureFile: { type: 'string' },
+    advisoryFile: { type: 'string' },
     jobId: { type: 'string' },
     topic: { type: 'string' },
     candidates: {
@@ -145,6 +151,53 @@ const sectionsSchema = {
 } as const
 
 /** The claims parameter schema fragment (frozen shape + the optional numeric bridge). */
+const claimStructureSchema = {
+  oneOf: [
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        kind: { type: 'string', required: true, enum: ['quantity'] },
+        value: { type: 'number', required: true },
+        unit: { type: 'string' },
+        subject: { type: 'string' },
+      },
+    },
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        kind: { type: 'string', required: true, enum: ['range'] },
+        min: { type: 'number', required: true },
+        max: { type: 'number', required: true },
+        unit: { type: 'string' },
+        subject: { type: 'string' },
+      },
+    },
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        kind: { type: 'string', required: true, enum: ['relation'] },
+        subject: { type: 'string', required: true },
+        predicate: { type: 'string', required: true },
+        object: { type: 'string', required: true },
+      },
+    },
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        kind: { type: 'string', required: true, enum: ['derived'] },
+        operator: { type: 'string', required: true, enum: ['sum', 'difference', 'product', 'ratio'] },
+        inputs: { type: 'array', required: true, items: { type: 'number' } },
+        value: { type: 'number', required: true },
+        unit: { type: 'string' },
+      },
+    },
+  ],
+} as const
+
 const claimsSchema = {
   type: 'array',
   items: {
@@ -168,6 +221,10 @@ const claimsSchema = {
           },
         },
       },
+      structure: {
+        ...claimStructureSchema,
+        description: 'Optional structured annotation: quantity, range, relation, or derived calculation. Verified against the claim text and bound evidence.',
+      },
     },
   },
 } as const
@@ -185,6 +242,16 @@ function renderSealed(value: SealedValue): string {
   if (value.truncatedEvidenceCount > 0) {
     lines.push(`evidence truncation: ${value.truncatedEvidenceCount} snapshot(s) were capped by the fetch provider; claims were checked against the stored partial bytes`)
   }
+  if (value.bundledEvidenceCount > 0) {
+    lines.push(`evidence bundle: ${value.bundledEvidenceCount} snapshot file(s) bundled under evidence/ inside the report directory`)
+  }
+  if (value.signatureFile !== undefined) {
+    lines.push(`external signature: ${value.signatureFile} (verify with dsh-research-verify --public-key <public-key.pem>)`)
+  }
+  if (value.advisoryFile !== undefined) {
+    lines.push(`advisory review (NON-authoritative, not part of the seal): ${value.advisoryFile}`)
+  }
+  lines.push(`delivery: when a present tool is available, present ${value.reportFile} and ${value.manifestFile} so the UI lists both deliverables; otherwise give the user those absolute paths`)
   const originUnverifiedCount = value.verdicts.filter(verdict => verdict.originUnverified === true).length
   if (originUnverifiedCount > 0) {
     lines.push(`origin provenance: ${originUnverifiedCount} claim(s) bound to caller-supplied evidence (origin UNVERIFIED — the ledger proves byte stability, not the stated source)`)
@@ -257,7 +324,7 @@ export function makeResearchReportTool(deps: ResearchReportToolDeps) {
       topic: { type: 'string', required: true, description: 'The research topic (names the versioned report directory).' },
       title: { type: 'string', description: 'Report title (defaults to "Research report: <topic>").' },
       sections: { ...sectionsSchema, description: 'Report body: heading + paragraphs; each paragraph may cite claim ids.' },
-      claims: { ...claimsSchema, description: 'Claim registrations: id, text, bound evidence ids, and the optional dataset citation bridge.' },
+      claims: { ...claimsSchema, description: 'Claim registrations: id, text, bound evidence ids, the optional dataset citation bridge, and an optional structured annotation.' },
       evidenceRefs: {
         type: 'array',
         items: { type: 'string' },
@@ -289,7 +356,7 @@ export function makeResearchReportTool(deps: ResearchReportToolDeps) {
         }
       }
 
-      const request = await buildRequest(service, args)
+      const request = await buildRequest(service, args, session)
       if (args.background === true) {
         const jobs = deps.ctx.get('jobs')
         if (jobs === undefined) {
@@ -314,6 +381,9 @@ export function makeResearchReportTool(deps: ResearchReportToolDeps) {
         request.evidence.length,
         detail.driftCount,
         detail.truncatedEvidenceCount,
+        detail.bundledEvidenceCount,
+        detail.signatureFile,
+        detail.advisoryFile,
       )
     },
     presentCall: (args) => {
@@ -337,8 +407,20 @@ export function makeResearchReportTool(deps: ResearchReportToolDeps) {
 }
 
 /** The durable presentation projection (report file paths for the UI card). */
-function sealedMeta(value: SealedValue): { reportFile: string; manifestFile: string } {
-  return { reportFile: value.reportFile, manifestFile: value.manifestFile }
+function sealedMeta(value: SealedValue): {
+  kind: 'sealed'
+  reportFile: string
+  manifestFile: string
+  sealHash: string
+  counts: SealedValue['counts']
+} {
+  return {
+    kind: 'sealed',
+    reportFile: value.reportFile,
+    manifestFile: value.manifestFile,
+    sealHash: value.sealHash,
+    counts: value.counts,
+  }
 }
 
 /** Shape the sealed canonical value. */
@@ -349,6 +431,9 @@ function sealedValue(
   evidenceCount: number,
   driftCount: number,
   truncatedEvidenceCount: number,
+  bundledEvidenceCount: number,
+  signatureFile?: string,
+  advisoryFile?: string,
 ): SealedValue {
   const counts = { verified: 0, unverified: 0, contradicted: 0, insufficient: 0, disproven: 0 }
   for (const verdict of verdicts) counts[verdict.status] += 1
@@ -363,6 +448,9 @@ function sealedValue(
     evidenceCount,
     driftCount,
     truncatedEvidenceCount,
+    bundledEvidenceCount,
+    ...(signatureFile === undefined ? {} : { signatureFile }),
+    ...(advisoryFile === undefined ? {} : { advisoryFile }),
   }
 }
 
@@ -385,12 +473,16 @@ interface ReportArgs {
  * @param args - the validated tool args.
  * @returns the assemble request.
  */
-async function buildRequest(service: LocalResearchReportService, args: ReportArgs): Promise<AssembleReportRequest> {
+async function buildRequest(
+  service: LocalResearchReportService,
+  args: ReportArgs,
+  session?: import('@deepseek-ai/dsh-session').Session,
+): Promise<AssembleReportRequest> {
   const refs = args.evidenceRefs ?? []
   const evidence: EvidenceInput[] = []
   for (const ref of refs) {
-    const record = await service.getEvidence(ref)
-    const read = await service.readEvidenceContent(ref)
+    const record = await service.getEvidence(ref, session)
+    const read = await service.readEvidenceContent(ref, session)
     if (record === undefined || read === undefined) {
       throw new Error(`unknown evidence id "${ref}" in evidenceRefs — register it with evidence_add first`)
     }
@@ -448,6 +540,9 @@ function startAssembleJob(
         request.evidence.length,
         detail.driftCount,
         detail.truncatedEvidenceCount,
+        detail.bundledEvidenceCount,
+        detail.signatureFile,
+        detail.advisoryFile,
       )
       job.append(renderSealed(value))
       settle({ status: 'completed', detail: `sealed ${detail.sealHash.slice(0, 12)}` })

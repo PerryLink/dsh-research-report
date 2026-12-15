@@ -5,7 +5,7 @@
  * Definition — the frozen `assemble` contract, the evidence/claim vocabulary,
  * and the typed session events; `provider-local.ts` owns the local Provider
  * (filesystem ledger + byte-level verification); `tools/` owns the model-facing
- * Consumers.
+ * Consumers; `commands.ts` and `client.js` own the optional human/browser surfaces.
  *
  * The `ReportSectionInput` / `EvidenceInput` / `AssembleReportRequest` /
  * `AssembleReportResult` block below is BYTE-FROZEN: sibling plugins
@@ -21,10 +21,13 @@
  *    `report.md` and `manifest.json` are its fixed entry files.
  * 2. Event-driven: the `tool/result` event for `name === 'research_report'`
  *    carries `meta.reportFile` / `meta.manifestFile` — absolute, resolved paths
- *    of those same two artifacts, present only when the result is sealed
- *    (`kind === 'sealed'`). The projection is durable and replay-safe; its
- *    fields are additive-only and the pair is never renamed, so a consumer that
- *    joins `tool/call` to `tool/result` may depend on them.
+ *    of those same two artifacts, plus `meta.kind === 'sealed'`, `meta.sealHash`,
+ *    and the recorded `meta.counts` (verified / unverified / contradicted /
+ *    insufficient / disproven), present only when the result is sealed. The
+ *    projection is durable and replay-safe; its fields are additive-only and
+ *    `reportFile`/`manifestFile` are never renamed, so a consumer that joins
+ *    `tool/call` to `tool/result` may depend on them. The browser result card
+ *    reads this projection through the keyed `tool.call.toolview` slot.
  *
  * The meta projection exists for consumers that cannot reproduce this plugin's
  * cwd resolution; consumers that call the service directly should use
@@ -34,6 +37,7 @@
  */
 
 import { Context, Service } from '@deepseek-ai/cordis'
+import type { Session } from '@deepseek-ai/dsh-session'
 
 // ── Frozen contract (do not edit — see the module doc) ──────────────────────
 
@@ -79,6 +83,35 @@ export interface AssembleReportResult {
  */
 export type VerdictStatus = 'verified' | 'unverified' | 'contradicted' | 'insufficient' | 'disproven'
 
+/** Optional machine-checkable annotation attached to a text claim. */
+export type ClaimStructure =
+  | {
+    kind: 'quantity'
+    value: number
+    unit?: string
+    subject?: string
+  }
+  | {
+    kind: 'range'
+    min: number
+    max: number
+    unit?: string
+    subject?: string
+  }
+  | {
+    kind: 'relation'
+    subject: string
+    predicate: string
+    object: string
+  }
+  | {
+    kind: 'derived'
+    operator: 'sum' | 'difference' | 'product' | 'ratio'
+    inputs: number[]
+    value: number
+    unit?: string
+  }
+
 /** One claim's verification outcome (same fields as the frozen result item). */
 export interface ClaimVerdict {
   /** The claim this verdict belongs to. */
@@ -98,6 +131,18 @@ export interface ClaimVerdict {
   originUnverifiedEvidenceIds?: string[]
 }
 
+/** Metadata for an original source file preserved in the ledger's binary CAS. */
+export interface SourceFileMetadata {
+  /** Workspace-relative path as registered. */
+  path: string
+  /** SHA-256 of the original file bytes. */
+  sha256: string
+  /** Original byte length. */
+  bytes: number
+  /** Media type inferred from the file extension, when known. */
+  mediaType?: string
+}
+
 /**
  * The in-package assemble result for the tool/manifest layers. The frozen
  * `AssembleReportResult` surface keeps the three-state verdict vocabulary for
@@ -115,6 +160,12 @@ export interface AssembleReportDetail {
   driftCount: number
   /** Bound evidence snapshots whose capture was truncated by the fetch provider. */
   truncatedEvidenceCount: number
+  /** Number of unique bound evidence files bundled into the sealed report directory. */
+  bundledEvidenceCount: number
+  /** Absolute path of the detached `signature.json`, when external signing is configured. */
+  signatureFile?: string
+  /** Absolute path of the non-authoritative `advisory-review.json`, when advisory review is enabled. */
+  advisoryFile?: string
 }
 
 /**
@@ -142,6 +193,8 @@ export interface ClaimRegistration {
     /** Optional relative tolerance for numeric comparison, e.g. 0.01 = 1%. */
     tolerance?: number
   }>
+  /** Optional structured annotation checked against the claim text and bound evidence. */
+  structure?: ClaimStructure
 }
 
 /** Input for registering one evidence snapshot in the ledger. */
@@ -152,8 +205,8 @@ export interface AddEvidenceInput {
   title: string
   /** Where the evidence came from (URL, DOI, or workspace path). */
   origin: string
-  /** Verbatim content snapshot used for byte-level checks. */
-  content: string
+  /** Verbatim content snapshot; omitted for auto-capture from a sessionRef. */
+  content?: string
   /** ISO-8601 capture time; defaults to the registration clock. */
   capturedAt?: string
   /** Journal name (optional; used by the requireJournalMetadata gate for DOI evidence). */
@@ -177,14 +230,20 @@ export interface AddEvidenceInput {
   originTruncated?: boolean
   /** Decoded body kind of a captured web response. */
   originContentKind?: 'html' | 'text'
+  /** True when the sessionRef was resolved through ctx.sessionQuery and checked. */
+  sessionRefVerified?: boolean
+  /** Deterministic projection version used for a verified sessionRef. */
+  sessionProjectionVersion?: string
+  /** Optional workspace-relative original file whose bytes are preserved in ledger/blobs. */
+  sourceFile?: string
 }
 
 /**
  * A session-event anchor: the session log range that is the authoritative
- * source of an evidence snapshot. Session-anchored evidence is not byte-verified
- * against a durable snapshot — it is marked `unverified` and must be re-checked
- * against the session log manually (an honest declaration, not fabricated
- * verifiability).
+ * source of an evidence snapshot. When `ctx.sessionQuery` is available the
+ * plugin resolves the range into a deterministic snapshot and marks it
+ * `sessionRefVerified`; otherwise session-anchored evidence remains unverified
+ * and must be re-checked against the session log manually.
  */
 export interface SessionRef {
   /** The session whose log holds the source events. */
@@ -233,6 +292,12 @@ export interface EvidenceRecord {
   originTruncated?: true
   /** Decoded body kind of a captured web response. */
   originContentKind?: 'html' | 'text'
+  /** True when the sessionRef was resolved through ctx.sessionQuery and checked. */
+  sessionRefVerified?: true
+  /** Deterministic projection version used for a verified sessionRef. */
+  sessionProjectionVersion?: string
+  /** Original source-file metadata (bytes are in ledger/blobs/<sha256>). */
+  sourceFile?: SourceFileMetadata
 }
 
 /** Integrity state of a stored snapshot, recomputed on every read. */
@@ -260,6 +325,8 @@ export interface ClaimView {
   evidenceIds: string[]
   /** Optional numeric-bridge dataset citation carried from registration. */
   dataset?: string
+  /** Optional structured annotation carried from registration. */
+  structure?: ClaimStructure
   /** Latest stored verdict; absent when the claim was never verified. */
   verdict?: StoredVerdict
 }
@@ -350,6 +417,8 @@ declare module '@deepseek-ai/dsh-jobs' {
     'research-report': 'research-report'
     /** Read-only sealed-report verification jobs (the optional verifier loop). */
     'research-report-verify': 'research-report-verify'
+    /** Optional non-authoritative model review jobs (advisory-review.json). */
+    'research-report-advisory': 'research-report-advisory'
   }
 }
 
@@ -362,6 +431,13 @@ declare module '@deepseek-ai/cordis' {
 }
 
 /**
+ * Version of the additive, session-aware sibling surface. `assemble` remains
+ * the separately frozen v1 contract; this version covers the optional-session
+ * extensions to the evidence/claim/ledger methods.
+ */
+export const RESEARCH_REPORT_SIBLING_API_VERSION = '2'
+
+/**
  * The verifiable research-report service (`ctx.researchReport`).
  *
  * `assemble` is the frozen cross-plugin surface: validate the request, verify
@@ -370,6 +446,9 @@ declare module '@deepseek-ai/cordis' {
  * `manifest.json`, and seal the directory with the manifest's SHA-256.
  */
 export abstract class ResearchReportService extends Service {
+  /** Version of the additive sibling surface exposed by this provider. */
+  readonly apiVersion = RESEARCH_REPORT_SIBLING_API_VERSION
+
   constructor(ctx: Context) {
     super(ctx, 'researchReport')
   }
@@ -386,51 +465,51 @@ export abstract class ResearchReportService extends Service {
    * @param input - the snapshot and its provenance.
    * @returns the durable record and whether this call created it.
    */
-  abstract addEvidence(input: AddEvidenceInput): Promise<{ record: EvidenceRecord; deduplicated: boolean }>
+  abstract addEvidence(input: AddEvidenceInput, session?: Session): Promise<{ record: EvidenceRecord; deduplicated: boolean }>
 
   /**
    * Re-run verification for one registered claim and write back the verdict.
    * @param claimId - the claim to verify.
    * @returns the fresh verdict.
    */
-  abstract verifyClaim(claimId: string): Promise<ClaimVerdict>
+  abstract verifyClaim(claimId: string, session?: Session): Promise<ClaimVerdict>
 
   /**
    * Read one evidence item; the snapshot is re-hashed on every read.
    * @param evidenceId - the ledger id.
    * @returns the view (with integrity), or undefined when unknown.
    */
-  abstract getEvidence(evidenceId: string): Promise<EvidenceView | undefined>
+  abstract getEvidence(evidenceId: string, session?: Session): Promise<EvidenceView | undefined>
 
   /**
    * Read the raw snapshot bytes of one evidence item (verification path).
    * @param evidenceId - the ledger id.
    * @returns the content plus integrity state, or undefined when unknown.
    */
-  abstract readEvidenceContent(evidenceId: string): Promise<{ content: string; integrity: EvidenceIntegrity } | undefined>
+  abstract readEvidenceContent(evidenceId: string, session?: Session): Promise<{ content: string; integrity: EvidenceIntegrity } | undefined>
 
   /**
    * Read one registered claim with its latest verdict.
    * @param claimId - the claim id.
    * @returns the view, or undefined when unknown.
    */
-  abstract getClaim(claimId: string): Promise<ClaimView | undefined>
+  abstract getClaim(claimId: string, session?: Session): Promise<ClaimView | undefined>
 
   /**
    * List every registered evidence item (re-hashed on read).
    * @returns all evidence views in registration order.
    */
-  abstract listEvidence(): Promise<EvidenceView[]>
+  abstract listEvidence(session?: Session): Promise<EvidenceView[]>
 
   /**
    * List every registered claim.
    * @returns all claim views in registration order.
    */
-  abstract listClaims(): Promise<ClaimView[]>
+  abstract listClaims(session?: Session): Promise<ClaimView[]>
 
   /**
    * Aggregate ledger counts.
    * @returns the summary (evidence/claim/verdict/tamper counts).
    */
-  abstract summarize(): Promise<LedgerSummary>
+  abstract summarize(session?: Session): Promise<LedgerSummary>
 }

@@ -5,6 +5,8 @@
  * - `objects/<sha256>` — one immutable snapshot per content hash (same content
  *   is stored exactly once; an "update" is a new object, history is never
  *   rewritten).
+ * - `blobs/<sha256>` — immutable original source-file bytes (binary CAS),
+ *   preserved alongside the text projection that claims verify.
  * - `index.jsonl` — evidence registrations: id → hash, origin, capturedAt,
  *   title, bytes. Append-only.
  * - `claims.jsonl` — claim registrations: id → text, evidenceIds, optional
@@ -24,10 +26,16 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import type { ClaimStructure, SourceFileMetadata } from './service.ts'
 
 /** SHA-256 hex of one UTF-8 string. */
 export function sha256Of(content: string): string {
   return createHash('sha256').update(content, 'utf8').digest('hex')
+}
+
+/** SHA-256 hex of exact bytes (binary source files). */
+export function sha256OfBytes(content: Uint8Array): string {
+  return createHash('sha256').update(content).digest('hex')
 }
 
 /** Error codes the ledger reports. */
@@ -68,6 +76,11 @@ export interface LedgerIndexLine {
   originTruncated?: true
   /** Decoded body kind of a captured web response. */
   originContentKind?: 'html' | 'text'
+  /** True when the sessionRef was resolved through ctx.sessionQuery and checked. */
+  sessionRefVerified?: true
+  /** Deterministic projection version used for a verified sessionRef. */
+  sessionProjectionVersion?: string
+  sourceFile?: SourceFileMetadata
 }
 
 /**
@@ -88,6 +101,7 @@ export interface LedgerClaimLine {
   evidenceIds: string[]
   dataset?: string
   citations?: Array<{ id: string; path: string; value: number | string; tolerance?: number }>
+  structure?: ClaimStructure
   registeredAt: string
 }
 
@@ -173,6 +187,10 @@ export class EvidenceLedger {
     return path.join(this.root, 'objects')
   }
 
+  private get blobsDir(): string {
+    return path.join(this.root, 'blobs')
+  }
+
   private get indexFile(): string {
     return path.join(this.root, 'index.jsonl')
   }
@@ -202,6 +220,7 @@ export class EvidenceLedger {
   /** Ensure the directory layout exists. */
   private async ensureLayout(): Promise<void> {
     await mkdir(this.objectsDir, { recursive: true })
+    await mkdir(this.blobsDir, { recursive: true })
   }
 
   /** Write one snapshot object atomically (tmp + rename); no-op when present. */
@@ -252,6 +271,9 @@ export class EvidenceLedger {
     originStatus?: number
     originTruncated?: boolean
     originContentKind?: 'html' | 'text'
+    sessionRefVerified?: boolean
+    sessionProjectionVersion?: string
+    sourceFile?: SourceFileMetadata
   }): Promise<PutOutcome> {
     return this.enqueue(async () => {
       await this.ensureLayout()
@@ -281,6 +303,9 @@ export class EvidenceLedger {
         ...(input.originStatus === undefined ? {} : { originStatus: input.originStatus }),
         ...(input.originTruncated === true ? { originTruncated: true as const } : {}),
         ...(input.originContentKind === undefined ? {} : { originContentKind: input.originContentKind }),
+        ...(input.sessionRefVerified === true ? { sessionRefVerified: true as const } : {}),
+        ...(input.sessionProjectionVersion === undefined ? {} : { sessionProjectionVersion: input.sessionProjectionVersion }),
+        ...(input.sourceFile === undefined ? {} : { sourceFile: input.sourceFile }),
         ...(input.journal === undefined ? {} : { journal: input.journal }),
         ...(input.year === undefined ? {} : { year: input.year }),
         ...(input.sessionRef === undefined ? {} : { sessionRef: input.sessionRef }),
@@ -288,6 +313,69 @@ export class EvidenceLedger {
       await appendFile(this.indexFile, `${JSON.stringify(record)}\n`, 'utf8')
       return { record, created: true }
     })
+  }
+
+  /**
+   * Store exact binary source bytes in the content-addressed `blobs/` area.
+   * Existing bytes are verified rather than repaired; a tampered existing blob
+   * fails loud. The operation is serialized with the ledger write queue.
+   * @param content - original file bytes.
+   * @returns the SHA-256 content address.
+   */
+  async putBlob(content: Uint8Array): Promise<string> {
+    return this.enqueue(async () => {
+      await this.ensureLayout()
+      const hash = sha256OfBytes(content)
+      const target = path.join(this.blobsDir, hash)
+      try {
+        const existing = await readFile(target)
+        if (sha256OfBytes(existing) !== hash) {
+          throw new LedgerError('JOURNAL_CORRUPT', `source blob ${hash} on disk does not match its content address`)
+        }
+        return hash
+      } catch (error) {
+        if (error instanceof LedgerError) throw error
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+          throw new LedgerError('IO', `cannot stat source blob ${hash}: ${(error as Error).message}`)
+        }
+      }
+      const temporary = path.join(this.blobsDir, `.${hash}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`)
+      await writeFile(temporary, content)
+      try {
+        await rename(temporary, target)
+      } catch (error) {
+        try {
+          const existing = await readFile(target)
+          if (sha256OfBytes(existing) === hash) return hash
+        } catch {
+          // fall through to the loud failure below
+        }
+        throw new LedgerError('IO', `cannot commit source blob ${hash}: ${(error as Error).message}`)
+      }
+      return hash
+    })
+  }
+
+  /**
+   * Read and re-hash one source blob by content address.
+   * @param hash - 64-char lowercase SHA-256.
+   * @returns byte count plus integrity state, or undefined when unknown.
+   */
+  async readBlob(hash: string): Promise<{ bytes: number; integrity: 'ok' | 'tampered' | 'missing' } | undefined> {
+    if (!/^[0-9a-f]{64}$/u.test(hash)) {
+      throw new LedgerError(
+        'JOURNAL_CORRUPT',
+        `source blob hash ${JSON.stringify(hash)} is not 64 lowercase hex characters; refusing to read outside blobs/`,
+      )
+    }
+    let content: Buffer
+    try {
+      content = await readFile(path.join(this.blobsDir, hash))
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { bytes: 0, integrity: 'missing' }
+      throw new LedgerError('IO', `cannot read source blob ${hash}: ${(error as Error).message}`)
+    }
+    return { bytes: content.byteLength, integrity: sha256OfBytes(content) === hash ? 'ok' : 'tampered' }
   }
 
   /**
@@ -310,8 +398,9 @@ export class EvidenceLedger {
         if (existing !== undefined) {
     const same = existing.text === claim.text
       && JSON.stringify(existing.evidenceIds) === JSON.stringify(claim.evidenceIds)
-      && existing.dataset === claim.dataset
-      && JSON.stringify(existing.citations ?? null) === JSON.stringify(claim.citations ?? null)
+          && existing.dataset === claim.dataset
+          && JSON.stringify(existing.citations ?? null) === JSON.stringify(claim.citations ?? null)
+          && JSON.stringify(existing.structure ?? null) === JSON.stringify(claim.structure ?? null)
           if (!same) {
             throw new LedgerError(
               'ID_CONFLICT',

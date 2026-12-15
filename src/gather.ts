@@ -5,7 +5,7 @@
  * @module dsh-research-report/gather
  */
 
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import type { WebRuntime } from '@deepseek-ai/dsh-web'
@@ -18,6 +18,7 @@ export type CaptureErrorCode =
   | 'FETCH_TIMEOUT'
   | 'ORIGIN_UNREADABLE'
   | 'ORIGIN_OUTSIDE_WORKSPACE'
+  | 'EVIDENCE_TOO_LARGE'
 
 /** A loud capture failure with a machine-routable code (also in the message). */
 export class CaptureError extends Error {
@@ -45,6 +46,8 @@ export interface CaptureDeps {
   workspaceRoot: string
   /** Provider route of the calling model request, when known. */
   llmProvider?: string
+  /** Optional pre-read byte cap for workspace file capture. */
+  maxEvidenceBytes?: number
 }
 
 /** One captured snapshot. */
@@ -147,11 +150,31 @@ export async function captureFromWeb(deps: CaptureDeps, url: string, signal?: Ab
  */
 export async function captureFromFile(deps: CaptureDeps, origin: string): Promise<CapturedSnapshot> {
   const absolute = resolveWorkspacePath(deps.workspaceRoot, origin)
+  if (deps.maxEvidenceBytes !== undefined) {
+    try {
+      const info = await stat(absolute)
+      if (info.size > deps.maxEvidenceBytes) {
+        throw new CaptureError(
+          'EVIDENCE_TOO_LARGE',
+          `workspace file ${JSON.stringify(origin)} is ${info.size} bytes, above maxEvidenceBytes ${deps.maxEvidenceBytes}`,
+        )
+      }
+    } catch (error) {
+      if (error instanceof CaptureError) throw error
+      throw new CaptureError('ORIGIN_UNREADABLE', `cannot stat ${JSON.stringify(origin)}: ${(error as Error).message}`)
+    }
+  }
   let content: string
   try {
     content = await readFile(absolute, 'utf8')
   } catch (error) {
     throw new CaptureError('ORIGIN_UNREADABLE', `cannot read ${JSON.stringify(origin)}: ${(error as Error).message}`)
+  }
+  if (deps.maxEvidenceBytes !== undefined && Buffer.byteLength(content, 'utf8') > deps.maxEvidenceBytes) {
+    throw new CaptureError(
+      'EVIDENCE_TOO_LARGE',
+      `workspace file ${JSON.stringify(origin)} is ${Buffer.byteLength(content, 'utf8')} UTF-8 bytes, above maxEvidenceBytes ${deps.maxEvidenceBytes}`,
+    )
   }
   return { content, origin: toWorkspaceRelative(deps.workspaceRoot, absolute) }
 }
