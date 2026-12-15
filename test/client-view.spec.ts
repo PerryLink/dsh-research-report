@@ -82,9 +82,12 @@ describe('client.js', () => {
       t: (key: string) => key,
     })
     const text = JSON.stringify(tree)
+    const reportPath = path.resolve('/w/report/report.md')
     expect(text).toContain('research_report')
     expect(text).toContain('a'.repeat(12))
-    expect(text).toContain(path.resolve('/w/report/report.md'))
+    // JSON.stringify escapes Windows backslashes; compare the encoded value so
+    // the assertion is platform-independent.
+    expect(text).toContain(JSON.stringify(reportPath).slice(1, -1))
     expect(text).toContain('2 contradicted')
   })
 })
