@@ -290,6 +290,8 @@ profile patch 覆盖示例：
 
 - **字节级而非语义级**——内置核查只做数字/引文字面定位；没有可核查字面量的转述性 claim 判 `unverified`；标签在快照中对应不同数值时判 `disproven`——即使声称值也出现在别的标签下，也不会被 `verified` 短路。这是 v1 的刻意选择（可审计优先于聪明）。
 - **来源真实性不可离线重建**——`originUnverified` 的 evidence 只能证明字节自登记后未变；`originVerified` 必须在首次登记时由本插件经 `ctx.web` 抓取或从 workspace 读取。相同内容再次登记会复用既有记录（不会因为后一次是抓取就自动升级来源标记）。
+- **seal 是自签的，不是外部信任锚。** `sealHash` 只是 `manifest.json` 的 SHA-256：它说明报告目录自封存后未被改动，不说明是谁、何时封存。任何能写报告目录的人都能改写 manifest 并重算出匹配的 seal。签名密钥、第三方时间戳与透明日志不在本插件范围内；需要外部参照时，请从独立可信通道提供 `--seal`。
+- **零 claim 报告会真空通过。** 校验器只重检实际存在的 claim；没有 claim 的已封存报告会报告 `claimsChecked: 0`，且在哈希与章节都匹配时仍可能返回 `ok: true`。请把 `claimsChecked: 0` 视为“没有检查任何 claim”，而非正向保证；没有独立可信的期望 seal 时，无法发现自洽重写。
 - **会话事件自适应**——插件声明了类型化的 `research-report/evidence`、`research-report/verify`、`research-report/seal` 会话事件，但 0.1.5-alpha.1 的 `Session.append` 仍不提供 `ignorable` 选项、也没有插件事件注册面，所以只有宿主 build 认识这些类型时才真正落盘（否则持久化层会在恢复时拒绝该日志）。账本日志始终是权威的持久事实源。
 - **默认 profile 不挂载 fetch provider**——官方 `dsh-base` 只挂搜索，所以配置 fetch provider 之前 URL 抓取会响亮失败（`WEB_UNAVAILABLE`/`WEB_PROVIDER_UNAVAILABLE`）；基于搜索的 `gather` 会把未捕获的来源列入缺口清单。
 - **单 workspace 作用域**——账本与报告根目录在挂载时相对 harness 工作目录解析；多 workspace 部署应在各 profile 配置绝对路径。

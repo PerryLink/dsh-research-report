@@ -35,6 +35,12 @@ This plugin is a local evidence ledger and report sealer. Its guarantees are:
 - **Tamper-evidence** — snapshot integrity is recomputed on every read; a mismatch never silently passes: bound claims verify `contradicted` and queries report the integrity state.
 - **Fail-loud configuration** — every tunable is validated at mount.
 
+### Seal trust model
+
+`sealHash` is the SHA-256 of `manifest.json` and is self-issued: this plugin has no signing key, third-party timestamp or transparency log. It is tamper-evidence, not proof of authorship or time. Anyone who can write the report directory can rewrite the manifest and recompute a matching seal; pass `--seal` from an independently trusted channel if you need an external reference.
+
+The verifier re-checks only the claims present. A sealed report with zero claims reports `claimsChecked: 0` and can still return `ok: true` when hashes and sections match; treat that as “nothing checked”, not as assurance.
+
 Evidence content captured from the web or the workspace is data, and it is rendered into reports as data; like any research tooling, snapshots of hostile pages deserve the deployment's prompt-injection defenses (e.g. dsh-defend).
 
 Vulnerabilities in the harness itself should be reported to the official harness maintainers instead.

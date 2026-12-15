@@ -67,6 +67,20 @@ describe('buildVerificationReport', () => {
     expect(json.claimChecks).toHaveLength(1)
   })
 
+  it('reports zero checked claims and remains ok for a sealed report with no claims', async () => {
+    const base = await mountBase('verifier-cli-empty-claims')
+    bases.push(base)
+    fibers.push(await mountPlugin(base))
+    const service = base.ctx.get('researchReport') as LocalResearchReportService
+    const detail = await service.assembleDetailed({ title: 'Empty claims', topic: 'empty-claims', evidence: [], sections: [{ heading: 'Summary', paragraphs: [{ text: 'A sealed section.' }] }], claims: [] })
+    const result = await service.verifySealedReport(detail.reportDir, detail.sealHash)
+    const report = buildVerificationReport(result, detail.reportDir, detail.sealHash, 'rechecked')
+    expect(report.claimsChecked).toBe(0)
+    expect(report.claimsMatched).toBe(0)
+    expect(report.claimChecks).toHaveLength(0)
+    expect(report.ok).toBe(true)
+  })
+
   it('fails the envelope when a claim re-check mismatches', () => {
     const report = buildVerificationReport({
       sealHash: 'a'.repeat(64),
