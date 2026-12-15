@@ -32,6 +32,7 @@ interface SealedValue {
   counts: { verified: number; unverified: number; contradicted: number; insufficient: number; disproven: number }
   evidenceCount: number
   driftCount: number
+  truncatedEvidenceCount: number
 }
 
 /** The background branch: the typed job handle. */
@@ -51,6 +52,7 @@ interface GatheredValue {
     status: 'captured' | 'uncaptured'
     evidenceId?: string
     reason?: string
+    truncated?: true
   }>
   gaps: string[]
 }
@@ -95,6 +97,7 @@ const OUTPUT_SCHEMA = {
     },
     evidenceCount: { type: 'integer' },
     driftCount: { type: 'integer' },
+    truncatedEvidenceCount: { type: 'integer' },
     jobId: { type: 'string' },
     topic: { type: 'string' },
     candidates: {
@@ -109,6 +112,7 @@ const OUTPUT_SCHEMA = {
           status: { type: 'string', required: true, enum: ['captured', 'uncaptured'] },
           evidenceId: { type: 'string' },
           reason: { type: 'string' },
+          truncated: { type: 'boolean' },
         },
       },
     },
@@ -178,6 +182,9 @@ function renderSealed(value: SealedValue): string {
   if (value.driftCount > 0) {
     lines.push(`drift: ${value.driftCount} claim(s) drifted from a prior verified verdict during the pre-delivery re-audit`)
   }
+  if (value.truncatedEvidenceCount > 0) {
+    lines.push(`evidence truncation: ${value.truncatedEvidenceCount} snapshot(s) were capped by the fetch provider; claims were checked against the stored partial bytes`)
+  }
   const originUnverifiedCount = value.verdicts.filter(verdict => verdict.originUnverified === true).length
   if (originUnverifiedCount > 0) {
     lines.push(`origin provenance: ${originUnverifiedCount} claim(s) bound to caller-supplied evidence (origin UNVERIFIED — the ledger proves byte stability, not the stated source)`)
@@ -205,7 +212,7 @@ function renderValue(value: ResearchReportValue): { type: 'text'; text: string }
       const lines = [`gathered ${value.candidates.length} candidate source(s) for "${value.topic}" (nothing assembled yet — confirm the evidence set first):`]
       for (const candidate of value.candidates) {
         lines.push(candidate.status === 'captured'
-          ? `- captured ${candidate.evidenceId}: ${candidate.title ?? candidate.url}`
+          ? `- captured ${candidate.evidenceId}: ${candidate.title ?? candidate.url}${candidate.truncated === true ? ' (⚠️ truncated snapshot)' : ''}`
           : `- uncaptured ${candidate.url}: ${candidate.reason ?? 'unknown reason'}`)
       }
       if (value.gaps.length > 0) {
@@ -300,7 +307,14 @@ export function makeResearchReportTool(deps: ResearchReportToolDeps) {
       }
 
       const detail = await service.assembleDetailed(request, session === undefined ? {} : { session })
-      return sealedValue(detail.reportDir, detail.sealHash, detail.verdicts, request.evidence.length, detail.driftCount)
+      return sealedValue(
+        detail.reportDir,
+        detail.sealHash,
+        detail.verdicts,
+        request.evidence.length,
+        detail.driftCount,
+        detail.truncatedEvidenceCount,
+      )
     },
     presentCall: (args) => {
       const topic = (args as { topic?: unknown }).topic
@@ -328,7 +342,14 @@ function sealedMeta(value: SealedValue): { reportFile: string; manifestFile: str
 }
 
 /** Shape the sealed canonical value. */
-function sealedValue(reportDir: string, sealHash: string, verdicts: ClaimVerdict[], evidenceCount: number, driftCount: number): SealedValue {
+function sealedValue(
+  reportDir: string,
+  sealHash: string,
+  verdicts: ClaimVerdict[],
+  evidenceCount: number,
+  driftCount: number,
+  truncatedEvidenceCount: number,
+): SealedValue {
   const counts = { verified: 0, unverified: 0, contradicted: 0, insufficient: 0, disproven: 0 }
   for (const verdict of verdicts) counts[verdict.status] += 1
   return {
@@ -341,6 +362,7 @@ function sealedValue(reportDir: string, sealHash: string, verdicts: ClaimVerdict
     counts,
     evidenceCount,
     driftCount,
+    truncatedEvidenceCount,
   }
 }
 
@@ -419,7 +441,14 @@ function startAssembleJob(
   void service.assembleDetailed(request, context, { signal: abort.signal })
     .then((detail) => {
       if (abort.signal.aborted) return
-      const value = sealedValue(detail.reportDir, detail.sealHash, detail.verdicts, request.evidence.length, detail.driftCount)
+      const value = sealedValue(
+        detail.reportDir,
+        detail.sealHash,
+        detail.verdicts,
+        request.evidence.length,
+        detail.driftCount,
+        detail.truncatedEvidenceCount,
+      )
       job.append(renderSealed(value))
       settle({ status: 'completed', detail: `sealed ${detail.sealHash.slice(0, 12)}` })
     })

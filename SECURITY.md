@@ -31,7 +31,7 @@ That flow keeps the report confidential while we triage, and it is the channel w
 This plugin is a local evidence ledger and report sealer. Its guarantees are:
 
 - **Workspace confinement** — local evidence reads resolve against the workspace root and refuse escapes; writes stay inside the configured `ledgerRoot`/`reportRoot`.
-- **No direct network** — URL capture and topic gathering ride the harness `ctx.web` seam (provider selection, error taxonomy, and any SSRF policy belong to the deployment's web providers); the plugin itself performs no `fetch` and handles no credentials.
+- **No direct network** — URL capture and topic gathering ride the harness `ctx.web` seam; the plugin itself performs no `fetch` and handles no credentials. The shipped DSH `web-fetch-http` provider does **not** restrict loopback, private-network, or cloud-metadata destinations, and this plugin's `evidence_add` / `research_report` tools are not covered by a policy written only for `web_fetch`. Deployments that need that restriction must use network confinement or a `tools/pre-execute` policy that covers those tool names.
 - **Tamper-evidence** — snapshot integrity is recomputed on every read; a mismatch never silently passes: bound claims verify `contradicted` and queries report the integrity state.
 - **Fail-loud configuration** — every tunable is validated at mount.
 

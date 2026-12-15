@@ -43,6 +43,8 @@ export interface CaptureDeps {
   fetchTimeoutMs: number
   /** Absolute workspace root; local reads never escape it. */
   workspaceRoot: string
+  /** Provider route of the calling model request, when known. */
+  llmProvider?: string
 }
 
 /** One captured snapshot. */
@@ -51,6 +53,14 @@ export interface CapturedSnapshot {
   content: string
   /** The effective origin (final URL after redirects, or the workspace-relative path). */
   origin: string
+  /** The originally requested URL when a redirect changed the final URL. */
+  requestedOrigin?: string
+  /** HTTP status code of a fetched response. */
+  statusCode?: number
+  /** True when the fetch provider capped the response body. */
+  truncated?: true
+  /** Decoded body kind reported by the fetch provider. */
+  contentKind?: 'html' | 'text'
 }
 
 /**
@@ -119,7 +129,14 @@ export async function captureFromWeb(deps: CaptureDeps, url: string, signal?: Ab
   if (result.statusCode < 200 || result.statusCode >= 300) {
     throw new CaptureError('FETCH_STATUS', `fetch of ${url} returned HTTP ${result.statusCode}; no snapshot captured`)
   }
-  return { content: result.body.content, origin: result.url }
+  return {
+    content: result.body.content,
+    origin: result.url,
+    ...(result.url === url ? {} : { requestedOrigin: url }),
+    statusCode: result.statusCode,
+    ...(result.truncated === true ? { truncated: true as const } : {}),
+    contentKind: result.body.kind,
+  }
 }
 
 /**
@@ -172,6 +189,8 @@ export interface GatherCandidate {
   evidenceId?: string
   /** Why the snapshot could not be captured (uncaptured only). */
   reason?: string
+  /** True when the fetch provider capped the captured snapshot. */
+  truncated?: true
 }
 
 /** The gather outcome: candidates plus an explicit gap list for the model. */
@@ -201,7 +220,15 @@ export async function gatherCandidates(
   topic: string,
   depth: GatherDepth,
   signal: AbortSignal | undefined,
-  register: (input: { title: string; origin: string; content: string }) => Promise<{ id: string }>,
+  register: (input: {
+    title: string
+    origin: string
+    content: string
+    requestedOrigin?: string
+    statusCode?: number
+    truncated?: true
+    contentKind?: 'html' | 'text'
+  }) => Promise<{ id: string }>,
 ): Promise<GatherOutcome> {
   if (deps.web === undefined) {
     throw new CaptureError(
@@ -212,7 +239,11 @@ export async function gatherCandidates(
   const maxResults = GATHER_DEPTH_RESULTS[depth]
   let search
   try {
-    search = await deps.web.search({ query: topic, maxResults }, signal)
+    search = await deps.web.search({
+      query: topic,
+      maxResults,
+      ...(deps.llmProvider === undefined ? {} : { llmProvider: deps.llmProvider }),
+    }, signal)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     throw new CaptureError('FETCH_FAILED', `search for ${JSON.stringify(topic)} failed: ${message}`)
@@ -226,6 +257,10 @@ export async function gatherCandidates(
         title: source.title ?? source.url,
         origin: snapshot.origin,
         content: snapshot.content,
+        ...(snapshot.requestedOrigin === undefined ? {} : { requestedOrigin: snapshot.requestedOrigin }),
+        ...(snapshot.statusCode === undefined ? {} : { statusCode: snapshot.statusCode }),
+        ...(snapshot.truncated === true ? { truncated: true as const } : {}),
+        ...(snapshot.contentKind === undefined ? {} : { contentKind: snapshot.contentKind }),
       })
       candidates.push({
         url: source.url,
@@ -233,7 +268,11 @@ export async function gatherCandidates(
         ...(source.snippet === undefined ? {} : { snippet: source.snippet }),
         status: 'captured',
         evidenceId: record.id,
+        ...(snapshot.truncated === true ? { truncated: true as const } : {}),
       })
+      if (snapshot.truncated === true) {
+        gaps.push(`snapshot for ${source.url} was truncated by the fetch provider; claims are checked against the stored partial bytes`)
+      }
     } catch (error) {
       const reason = error instanceof CaptureError ? `${error.code}: ${error.message}` : String(error)
       candidates.push({

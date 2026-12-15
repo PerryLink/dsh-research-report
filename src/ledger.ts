@@ -60,6 +60,14 @@ export interface LedgerIndexLine {
   originVerified?: true
   /** True when the caller supplied the bytes inline (origin asserted, not verified). */
   originUnverified?: true
+  /** The originally requested URL when a redirect changed the final origin. */
+  requestedOrigin?: string
+  /** HTTP status code of a captured web response. */
+  originStatus?: number
+  /** True when the capture provider capped the response body. */
+  originTruncated?: true
+  /** Decoded body kind of a captured web response. */
+  originContentKind?: 'html' | 'text'
 }
 
 /**
@@ -240,6 +248,10 @@ export class EvidenceLedger {
     sessionRef?: { sessionId: string; eventRange: { start: number; end: number } }
     /** True when the provider captured the content from `origin` (fetch/read). */
     originVerified?: boolean
+    requestedOrigin?: string
+    originStatus?: number
+    originTruncated?: boolean
+    originContentKind?: 'html' | 'text'
   }): Promise<PutOutcome> {
     return this.enqueue(async () => {
       await this.ensureLayout()
@@ -265,6 +277,10 @@ export class EvidenceLedger {
         capturedAt: input.capturedAt,
         bytes: Buffer.byteLength(input.content, 'utf8'),
         ...(input.originVerified === true ? { originVerified: true as const } : { originUnverified: true as const }),
+        ...(input.requestedOrigin === undefined ? {} : { requestedOrigin: input.requestedOrigin }),
+        ...(input.originStatus === undefined ? {} : { originStatus: input.originStatus }),
+        ...(input.originTruncated === true ? { originTruncated: true as const } : {}),
+        ...(input.originContentKind === undefined ? {} : { originContentKind: input.originContentKind }),
         ...(input.journal === undefined ? {} : { journal: input.journal }),
         ...(input.year === undefined ? {} : { year: input.year }),
         ...(input.sessionRef === undefined ? {} : { sessionRef: input.sessionRef }),

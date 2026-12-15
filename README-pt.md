@@ -12,7 +12,7 @@ Versão atual `0.4.14`.
 
 Motor de relatórios de pesquisa verificáveis para o DeepSeek Harness: cada claim é vinculado a snapshots de evidência imutáveis, números e citações são conferidos byte a byte, e o resultado é selado num diretório de relatório versionado cujo selo é o SHA-256 do, `manifest.json`.
 
-Última verificação: DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
+Última verificação: DeepSeek Harness `dsh-v0.3.0-rc.2` (2026-12-15).
 
 [Instalar](#instalação-em-três-passos) · [Configuração](#configuração) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
@@ -117,7 +117,7 @@ Quatro coisas sustentam a confiança: a evidência é imutável, as verificaçõ
 - **Reauditoria antes da entrega e interceptação do selo** — antes de selar, cada claim vinculado é reverificado offline e registrado em `verification.jsonl`; deriva de veredicto, evidência vinculada adulterada/ausente ou falha de serialização do diário bloqueiam o selo (falha ruidosa, sem tunable).
 - **Ledger de falsificação** — cada claim contradito ou refutado é registrado em `disconfirmation.jsonl` (claim + referências de evidência + motivo) e listado no apêndice de registro de falsificação do relatório.
 - **Conhecimento negativo** — um claim refutado é lembrado pelo hash de conteúdo (`disproofs.jsonl`); o mesmo texto re-reportado contra evidência inalterada é forçado de volta a `disproven` e só é reverificado quando a evidência muda.
-- **Loop de verificação somente leitura** — após selar, o fallback determinístico `verifySealedReport` (sem rede, sem modelo) recalcula o selo e os hashes de auditoria e recheca cada claim, gravando a checagem de máquina em `verifier-note.md`; com `ctx.jobs` montado, um job de verificação somente leitura também é disparado (a revisão do modelo é um acréscimo, nunca um substituto).
+- **Loop de verificação somente leitura** — após selar, o fallback determinístico `verifySealedReport` (sem rede, sem modelo) recalcula o selo e os hashes de auditoria e recheca cada claim, gravando a checagem de máquina em `verifier-note.md`; com `ctx.jobs` montado, um job de verificação somente leitura também é disparado e repete a mesma checagem determinística (não é uma revisão do modelo).
 - **Evidência ancorada na sessão** — `evidence_add` aceita um `sessionRef` opcional (`sessionId` + `eventRange`, validado ruidosamente); a âncora é guardada e registrada no Apêndice B, no manifesto e em `verification.jsonl`. Evidência ancorada na sessão verifica honestamente como `unverified` (`evidência ancorada na sessão exige uma checagem manual no log da sessão`).
 - **Lacunas honestas** — claims não verificados, insuficientes, contraditos ou refutados mantêm uma marca visível no corpo do relatório e são listados no Apêndice A. Nada é aprovado em silêncio.
 - **Sem loop de deep-research** — a orquestração de recuperação é deliberadamente reaproveitada: `ctx.web` para busca/coleta, `ctx.jobs` para execuções longas. Planejamento e síntese ficam com o modelo (ou com um plugin upstream).
@@ -244,7 +244,7 @@ Ambos ficam sob as raízes configuradas: `ledgerRoot` (padrão `.research-ledger
 <details>
 <summary>O que acontece sem um provedor de fetch? Degrada em silêncio?</summary>
 
-Nunca em silêncio. O `dsh-base` distribuído monta apenas busca, então a captura por URL falha ruidosamente (`WEB_UNAVAILABLE`/`WEB_PROVIDER_UNAVAILABLE`) até um provedor de fetch ser configurado; o `gather` baseado em busca lista as fontes não capturadas na lista de lacunas e nunca fabrica evidência nem monta relatório automaticamente.
+Nunca em silêncio. O `dsh-base` distribuído monta `web-fetch-http` (`fetchProvider: http`); se uma composição não tiver um provedor de fetch utilizável, a captura por URL ainda falha ruidosamente (`WEB_UNAVAILABLE`/`WEB_PROVIDER_UNAVAILABLE`). O provedor HTTP padrão não restringe destinos privados: implantações que precisem disso devem usar confinamento de rede ou uma política `tools/pre-execute` cobrindo `evidence_add` e `research_report`, não apenas `web_fetch`. O `gather` baseado em busca lista as fontes não capturadas na lista de lacunas e nunca fabrica evidência nem monta relatório automaticamente.
 
 </details>
 
@@ -275,7 +275,7 @@ A verificação é puro trabalho de bytes: sem rede, sem chamadas de modelo, lin
 - **Limite de procedência** — endereçamento por conteúdo prova "estes bytes não mudaram", não "estes bytes vieram deste `origin`". Apenas bytes capturados por este pacote (fetch ctx.web ou leitura do workspace) são `originVerified`; conteúdo inline é `originUnverified` e é rotulado assim no veredicto, no apêndice e na checagem de máquina. Não leia como fonte verificada.
 - **Confinamento ao workspace** — leituras locais de evidência resolvem contra a raiz do workspace e recusam escapes (ambos os lados passam por `path.resolve` antes da comparação).
 - **Configuração que falha ruidosamente** — limites inválidos lançam na montagem; referências a claims não registrados, ids de evidência desconhecidos e conflitos de id/conteúdo lançam na montagem do relatório.
-- **Sem manuseio de credenciais, sem rede oculta** — a captura por URL passa por `ctx.web` (seleção de provedor, taxonomia de erros e qualquer política SSRF ficam com os provedores web da implantação).
+- **Sem manuseio de credenciais, sem rede oculta** — a captura por URL passa por `ctx.web` (seleção de provedor e taxonomia de erros ficam com a implantação). O provedor HTTP padrão do DSH não restringe loopback, rede privada ou metadados de nuvem; para limitá-los use confinamento de rede ou uma política `tools/pre-execute` cobrindo `evidence_add` e `research_report`, não apenas `web_fetch`.
 - **Registros reversíveis** — cada contribuição passa por `ctx.effect()` / `register()`, então desinstalação e recarga a quente ficam limpas.
 
 ## Permissões e dados
@@ -283,7 +283,7 @@ A verificação é puro trabalho de bytes: sem rede, sem chamadas de modelo, lin
 O `dsh-research-report` consome apenas seams públicos: `ctx.tools`, `ctx.systemPrompt` e, opcionalmente, `ctx.web` / `ctx.jobs` / `ctx.dataQuality` (consultados com `ctx.get` em tempo de chamada, nunca injetados). Ele só escreve dentro das raízes configuradas do ledger e dos relatórios (ambas, por padrão, diretórios locais do workspace), lê arquivos do workspace apenas dentro do workspace e alcança a rede exclusivamente pelo seam web do harness — nunca com `fetch` direto. Os snapshots de evidência são imutáveis e endereçados por conteúdo; os registros de claims são imutáveis; os veredictos são apenas anexados.
 
 - **Permissões declaradas no manifesto**: `fs:workspace-write`, `network:ctx-web-only`, `session:read`, `session:write`, `native-code:none` (ver o bloco `dshWorkshop` em `package.json`).
-- **Eventos de sessão**: `research-report/evidence`, `research-report/verify` e `research-report/seal` são um espelho adaptativo; só chegam ao log da sessão quando o host conhece o vocabulário, caso contrário os diários do ledger carregam a verdade durável (ver Limitações conhecidas).
+- **Eventos de sessão**: o plugin declara `research-report/evidence`, `research-report/verify` e `research-report/seal`, mas a persistência do DSH só conhece seu conjunto de eventos gerado no repositório e não oferece registro de nomes de eventos externos. Os diários do ledger são o único registro durável autoritativo (ver Limitações conhecidas).
 
 ## Limitações conhecidas
 
@@ -291,8 +291,8 @@ O `dsh-research-report` consome apenas seams públicos: `ctx.tools`, `ctx.system
 - **A verdade da origem não é reconstruível offline** — evidência `originUnverified` prova apenas que seus bytes não mudaram. `originVerified` precisa ser estabelecido no primeiro registro por um fetch ctx.web ou leitura do workspace; registrar o mesmo conteúdo de novo reutiliza o registro existente (uma captura posterior não atualiza a marca silenciosamente).
 - **O selo é autoemitido, não uma âncora de confiança externa.** `sealHash` é apenas o SHA-256 de `manifest.json`: prova que o diretório do relatório não mudou desde o selamento, não quem o selou nem quando. Qualquer pessoa que possa escrever no diretório pode reescrever o manifesto e recalcular um selo correspondente. Chaves de assinatura, carimbos de tempo de terceiros e logs de transparência estão fora do escopo; passe `--seal` de um canal confiável independente se precisar de uma referência externa.
 - **Relatórios sem claims passam de forma vacua.** O verificador só recheca os claims presentes; um relatório selado sem claims informa `claimsChecked: 0` e ainda pode retornar `ok: true` quando os hashes e as seções coincidem. Trate `claimsChecked: 0` como “nada foi verificado”, não como garantia positiva; sem um selo esperado de confiança independente, uma reescrita autoconsistente não é detectável.
-- **Os eventos de sessão são adaptativos** — o plugin declara eventos de sessão tipados `research-report/evidence`, `research-report/verify` e `research-report/seal`, mas o `Session.append` de 0.1.5-alpha.1 ainda não expõe a opção `ignorable` nem uma superfície de registro de eventos de plugin, então os appends só ativam quando o build do host conhece os tipos (caso contrário a camada de persistência recusaria o log na restauração). Os diários do ledger são sempre a fonte durável de verdade.
-- **Perfis padrão não montam provedor de fetch** — o `dsh-base` distribuído monta apenas busca, então a captura por URL falha ruidosamente (`WEB_UNAVAILABLE`/`WEB_PROVIDER_UNAVAILABLE`) até configurar um provedor de fetch; o `gather` baseado em busca lista as fontes não capturadas na lista de lacunas.
+- **Eventos de sessão de plugins externos nunca chegam ao log do host** — `KNOWN_SESSION_EVENT_TYPES` do DSH 0.3.0-rc.2 contém apenas tipos do repositório; eventos de plugins downstream ficam fora por construção, o registro de nomes de eventos foi rejeitado e o `appendPluginRecord` interno é restrito a pacotes experimentais do repositório. Por isso os eventos `research-report/*` não persistem numa instalação externa normal; os diários do ledger são sempre a fonte durável de verdade.
+- **O provedor HTTP padrão não restringe alvos privados** — o `dsh-base` distribuído monta `web-fetch-http`, cujo provedor HTTP alcança loopback, rede privada e metadados de nuvem; restringi-lo exige confinamento de rede ou uma política `tools/pre-execute` cobrindo `evidence_add` e `research_report`.
 - **Escopo de um único workspace** — as raízes do ledger e dos relatórios resolvem contra o diretório de trabalho do harness na montagem; implantações multi-workspace devem configurar raízes absolutas por perfil.
 
 ## Interoperabilidade com outros plugins DSH
@@ -310,7 +310,7 @@ Este plugin não disputa estruturalmente recursos de outro plugin:
 
 | Superfície | Estado |
 | --- | --- |
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (verificado em 2026-12-12); `engines.dsh`: `>=0.2.2-0 <0.4.0-0`; as faixas de peers DSH estão em `package.json`. |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.2` (verificado em 2026-12-15); `engines.dsh`: `>=0.2.2-0 <0.4.0-0`; as faixas de peers DSH estão em `package.json`. |
 | Node | `^24.22.3 \|\| >=26.13.1`, somente ESM (`"type": "module"`) |
 | Plataformas | Onde o DSH rodar (host puro; a rede só é alcançada via `ctx.web`) |
 | Modelo | Modelos de texto totalmente suportados; a verificação é comparação de bytes, sem capacidade extra de modelo |
@@ -341,8 +341,8 @@ pnpm run check:lockfile
 pnpm pack
 ```
 
-- `typecheck` resolve `@deepseek-ai/*` pelos peers 0.2.3-alpha.4 instalados; `typecheck:ci` remove `skipLibCheck` e habilita `verbatimModuleSyntax` contra os tipos publicados. Ambos precisam ficar verdes.
-- Os testes usam os `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` reais dos peers 0.2.3-alpha.4; apenas os backends de rede são provedores scriptados registrados nos registros reais de `ctx.web`.
+- `typecheck` resolve `@deepseek-ai/*` pelos peers 0.3.0-rc.2 instalados; `typecheck:ci` remove `skipLibCheck` e habilita `verbatimModuleSyntax` contra os tipos publicados. Ambos precisam ficar verdes.
+- Os testes usam os `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` reais dos peers 0.3.0-rc.2; apenas os backends de rede são provedores scriptados registrados nos registros reais de `ctx.web`.
 - Release: `node scripts/release.mjs <x.y.z>` (bump, carimba CHANGELOG, reexecuta a porta, commit + tag; nunca faz push).
 
 O hero do README é agora uma **captura real do cartão de resultado da ferramenta**, `docs/assets/dsh-research-report-tool-card-2026-12-13.png`: `research_report` foi executada de verdade sobre o fixture `fixtures/market-size.md` do repositório (o snapshot de teste fictício) (execução local de `tool.execute()` + `tool.output.render()`; as entradas e respostas dos fornecedores vêm de fixtures do repositório ou recursos incluídos, e a construção da entrada está registada no `capture.json` ao lado); a sua saída foi transformada por `make-session.mjs` numa sessão fixture v4 validada pelo host, renderizada pela interface web do DSH dsh-v0.3.0-rc.1 num `DSH_HOME` isolado e capturada com Playwright (2026-12-13; pipeline de captura: [`00-live/fleet-2026-12-13/assets/toolview-capture/README.md`](https://github.com/PerryLink/deepseek-community-hub/blob/main/00-live/fleet-2026-12-13/assets/toolview-capture/README.md)). Os banners hero antigos gerados, o diagrama de fluxo e as imagens de demonstração permanecem em `docs/assets/` para ligações externas e continuam a ser mockups ilustrativos.

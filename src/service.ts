@@ -113,6 +113,8 @@ export interface AssembleReportDetail {
   verdicts: ClaimVerdict[]
   /** Claims whose verdict drifted from a prior verified state during the re-audit. */
   driftCount: number
+  /** Bound evidence snapshots whose capture was truncated by the fetch provider. */
+  truncatedEvidenceCount: number
 }
 
 /**
@@ -167,6 +169,14 @@ export interface AddEvidenceInput {
    * so the origin string is asserted rather than verified.
    */
   originVerified?: boolean
+  /** The originally requested URL when a redirect changed the final origin. */
+  requestedOrigin?: string
+  /** HTTP status code of a captured web response. */
+  originStatus?: number
+  /** True when the capture provider capped the response body. */
+  originTruncated?: boolean
+  /** Decoded body kind of a captured web response. */
+  originContentKind?: 'html' | 'text'
 }
 
 /**
@@ -215,6 +225,14 @@ export interface EvidenceRecord {
    * from `origin`.
    */
   originUnverified?: true
+  /** The originally requested URL when a redirect changed the final `origin`. */
+  requestedOrigin?: string
+  /** HTTP status code of a captured web response. */
+  originStatus?: number
+  /** True when the capture provider capped the response body. */
+  originTruncated?: true
+  /** Decoded body kind of a captured web response. */
+  originContentKind?: 'html' | 'text'
 }
 
 /** Integrity state of a stored snapshot, recomputed on every read. */

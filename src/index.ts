@@ -116,12 +116,12 @@ export { LocalResearchReportService, ResearchReportError, SealBlockedError } fro
 /** The short prompt section: one role statement plus the workflow. */
 const PROMPT_SECTION = [
   'You have a verifiable research-report engine (dsh-research-report) whose reports prove every claim against stored evidence bytes.',
-  'When asked for a research deliverable: register evidence snapshots with evidence_add (URL, DOI, or workspace path; DOI evidence needs inline content plus optional journal/year), then call research_report with sections whose paragraphs cite claim ids bound to those evidence ids. Every claim is verified against the stored snapshot bytes; unverified, insufficient, contradicted, or disproven claims stay visibly marked in the sealed report — never paper over them. ledger_query reads bindings and verdicts back.',
+  'When asked for a research deliverable: register evidence snapshots with evidence_add (URL, DOI, or workspace path; DOI evidence needs inline content plus optional journal/year), then call research_report with sections whose paragraphs cite claim ids bound to those evidence ids. Every claim is verified against the stored snapshot bytes; unverified, insufficient, contradicted, or disproven claims stay visibly marked in the sealed report — never paper over them. ledger_query reads bindings and verdicts back; research_trail renders the full claim → evidence → verdict trail for review.',
 ].join('\n')
 
 /**
  * Mount the engine: resolve config (fail loud), construct the local provider
- * (registering `ctx.researchReport` on this fiber), register the three tools,
+ * (registering `ctx.researchReport` on this fiber), register the four tools,
  * and contribute the short prompt section.
  * @param ctx - the plugin context (host).
  * @param config - raw plugin config.

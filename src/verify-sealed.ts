@@ -1,8 +1,8 @@
 /**
  * Read-only sealed-report verification: a deterministic, zero-network,
  * zero-model fallback that recomputes the seal and audit hashes and re-runs the
- * byte-level + integrity claim check. The optional model verifier (spawned over
- * `ctx.jobs`) is an enhancement over this machine check, never a replacement.
+ * byte-level + integrity claim check. The optional verifier job (spawned over
+ * `ctx.jobs`) repeats this same deterministic check; it is not a model review.
  * @module dsh-research-report/verify-sealed
  */
 

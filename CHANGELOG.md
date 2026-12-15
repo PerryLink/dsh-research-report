@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep `src/version.ts` equal to `package.json` again; add the source-version assertion to `check:version` and run that gate in release.
+- Remove the nonexistent "model review" claim: the post-seal verifier job is a deterministic re-verification, and `verifier-note.md` now names it accordingly.
+- Record web-fetch provenance (`originStatus`, `originContentKind`, `originTruncated`, `requestedOrigin`) in evidence, manifest, report appendices, and tool results; flag truncated snapshots in verdict notes and gathered gaps.
+- Pass the calling Session's model route to `ctx.web.search`, matching `dsh-tool-web`.
+- Reject `sessionRef` without inline content instead of silently dropping the anchor.
+- Correct the fetch/SSRF documentation: `dsh-base` mounts `web-fetch-http`, whose default HTTP provider does not restrict private destinations, and deployments must cover `evidence_add`/`research_report` in their policy.
+- Document that out-of-tree `research-report/*` session events cannot reach the host event vocabulary in DSH 0.3.
+- Include `research_trail` in the capability metadata and system prompt; update stale tool/version references in READMEs and AGENTS.md.
+
+### Changed
+
+- Verified the plugin against DeepSeek Harness `0.3.0-rc.2` (dev/test peers, five-language README stamps), added `0.3.0-rc.2` to `dshWorkshop.compatibility.dshVersions`, and added the 0.3 line to the compatibility workflow.
+
 ## [0.4.14] - 2026-12-15
 
 ### Fixed

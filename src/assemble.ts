@@ -203,6 +203,7 @@ export function renderReportMarkdown(plan: ReportPlan): string {
   const originVerifiedCount = plan.evidence.filter(record => record.originVerified === true).length
   const originUnverifiedCount = plan.evidence.length - originVerifiedCount
   const originUnverifiedClaims = plan.verdicts.filter(verdict => verdict.originUnverified === true).length
+  const truncatedEvidenceCount = plan.evidence.filter(record => record.originTruncated === true).length
 
   const lines: string[] = [
     `# ${plan.request.title}`,
@@ -221,6 +222,9 @@ export function renderReportMarkdown(plan: ReportPlan): string {
   }
   if (originUnverifiedClaims > 0) {
     lines.push(`- Origin-unverified claims: ${originUnverifiedClaims} (byte-level check only; their evidence content was caller-supplied)`)
+  }
+  if (truncatedEvidenceCount > 0) {
+    lines.push(`- Evidence truncation: ${truncatedEvidenceCount} snapshot(s) were capped by the fetch provider; claims were checked against the stored partial bytes`)
   }
   lines.push('')
 
@@ -262,7 +266,12 @@ export function renderReportMarkdown(plan: ReportPlan): string {
       const anchor = record.sessionRef === undefined
         ? ''
         : `session ${record.sessionRef.sessionId} [${record.sessionRef.eventRange.start}-${record.sessionRef.eventRange.end}]`
-      const provenance = record.originVerified === true ? '✅ origin verified' : '⚠️ origin UNVERIFIED'
+      const provenanceParts = [record.originVerified === true ? '✅ origin verified' : '⚠️ origin UNVERIFIED']
+      if (record.originStatus !== undefined) provenanceParts.push(`HTTP ${record.originStatus}`)
+      if (record.originContentKind !== undefined) provenanceParts.push(record.originContentKind)
+      if (record.originTruncated === true) provenanceParts.push('⚠️ truncated')
+      if (record.requestedOrigin !== undefined) provenanceParts.push(`redirected from ${record.requestedOrigin}`)
+      const provenance = provenanceParts.join(' · ')
       lines.push(`| ${cell(record.id)} | ${cell(record.title)} | ${cell(record.origin)} | \`${record.hash}\` | ${record.capturedAt} | ${cell(anchor)} | ${provenance} |`)
     }
     lines.push('')
@@ -315,6 +324,14 @@ export interface ReportManifest {
     originVerified?: true
     /** True when the caller supplied `content` inline (origin asserted, not verified). */
     originUnverified?: true
+    /** The originally requested URL when a redirect changed the final `origin`. */
+    requestedOrigin?: string
+    /** HTTP status code of a captured web response. */
+    originStatus?: number
+    /** True when the capture provider capped the response body. */
+    originTruncated?: true
+    /** Decoded body kind of a captured web response. */
+    originContentKind?: 'html' | 'text'
   }>
   claims: Array<{ id: string; text: string; evidenceIds: string[] }>
   verdicts: ClaimVerdict[]
@@ -396,6 +413,10 @@ export function buildManifest(plan: ReportPlan, reportSha256: string): ReportMan
       ...(record.sessionRef === undefined ? {} : { sessionRef: record.sessionRef }),
       ...(record.originVerified === true ? { originVerified: true as const } : {}),
       ...(record.originUnverified === true ? { originUnverified: true as const } : {}),
+      ...(record.requestedOrigin === undefined ? {} : { requestedOrigin: record.requestedOrigin }),
+      ...(record.originStatus === undefined ? {} : { originStatus: record.originStatus }),
+      ...(record.originTruncated === true ? { originTruncated: true as const } : {}),
+      ...(record.originContentKind === undefined ? {} : { originContentKind: record.originContentKind }),
     })),
     claims: plan.request.claims.map(claim => ({ id: claim.id, text: claim.text, evidenceIds: claim.evidenceIds })),
     verdicts: plan.verdicts,

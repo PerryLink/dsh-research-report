@@ -26,9 +26,14 @@ This file keeps no separate version matrix of its own.
 - `pnpm install`
 - `pnpm run check` — aggregate gate, declared in `package.json`.
 - `pnpm test` — `vitest run`
+- In this pass the unit/composition suites and typecheck ran against the installed
+  `0.3.0-rc.2` peers. The `compat.yml` workflow additionally performs profile
+  install/mount smoke tests for `0.2.2-rc.5`, `0.2.3-alpha.4`, and `0.3.0-rc.2`;
+  those profile smoke jobs are not run by the local unit/composition pass.
 
 ## Known limitations
 
-- Manifest declarations only: no DSH release was installed, upgraded or downgraded
-  and run against this plugin in this pass.
+- The local pass installs the declared peer versions and runs unit/composition
+  tests; it does not boot a Web profile with the plugin. Profile-level smoke is
+  owned by `compat.yml`.
 - No CI matrix tests every release admitted by the declared ranges.

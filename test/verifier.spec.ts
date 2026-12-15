@@ -2,7 +2,7 @@
  * Read-only verifier loop tests: the deterministic `verifySealedReport`
  * fallback (recompute the seal hash + re-check every claim), the machine-check
  * note written at seal time, and the with-jobs / without-jobs paths for the
- * optional model-review job.
+ * optional deterministic verifier job.
  * @module dsh-research-report/test/verifier.spec
  */
 
@@ -116,14 +116,14 @@ describe('verifier note (with jobs)', () => {
     const note = await readFile(path.join(reportDir, 'verifier-note.md'), 'utf8')
     expect(note).toContain('## Machine check (deterministic)')
     expect(note).toContain('Overall: OK')
-    expect(note).toContain('## Model review (read-only)')
+    expect(note).toContain('## Deterministic re-verification (read-only)')
     expect(note).toContain('read-only verifier job')
     expect(note).not.toContain('skipped')
   })
 })
 
 describe('verifier note (no jobs)', () => {
-  it('skips the model review gracefully and records the status', async () => {
+  it('skips the verifier job gracefully and records the status', async () => {
     const base = await mountBase('verifier-no-jobs', { jobs: false })
     bases.push(base)
     fibers.push(await mountPlugin(base))
@@ -132,7 +132,7 @@ describe('verifier note (no jobs)', () => {
     const note = await readFile(path.join(reportDir, 'verifier-note.md'), 'utf8')
     expect(note).toContain('## Machine check (deterministic)')
     expect(note).toContain('Overall: OK')
-    expect(note).toContain('## Model review (read-only)')
+    expect(note).toContain('## Deterministic re-verification (read-only)')
     expect(note).toContain('verifier: skipped (jobs unavailable)')
     expect(note).not.toContain('read-only verifier job')
   })

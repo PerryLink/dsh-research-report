@@ -56,6 +56,10 @@ const evidenceViewSchema = {
     year: { type: 'string' },
     originVerified: { type: 'boolean' },
     originUnverified: { type: 'boolean' },
+    requestedOrigin: { type: 'string' },
+    originStatus: { type: 'integer' },
+    originTruncated: { type: 'boolean' },
+    originContentKind: { type: 'string', enum: ['html', 'text'] },
     sessionRef: {
       type: 'object',
       additionalProperties: false,
@@ -128,6 +132,10 @@ function renderValue(value: LedgerQueryValue): { type: 'text'; text: string }[] 
         `  sha256: ${item.hash}`,
         `  captured: ${item.capturedAt} (${item.bytes} bytes)`,
         `  provenance: ${item.originVerified === true ? 'origin verified (captured by the plugin)' : 'origin UNVERIFIED (caller-supplied content; byte stability only)'}`,
+        ...(item.originStatus === undefined ? [] : [`  http status: ${item.originStatus}`]),
+        ...(item.originContentKind === undefined ? [] : [`  content kind: ${item.originContentKind}`]),
+        ...(item.originTruncated === true ? ['  truncation: TRUNCATED by the fetch provider (claims use the stored partial bytes)'] : []),
+        ...(item.requestedOrigin === undefined ? [] : [`  requested origin: ${item.requestedOrigin} (final origin above)`]),
       ]
       if (item.integrity !== 'ok') {
         lines.push(`  WARNING: the stored bytes no longer match the indexed hash — any claim bound to this evidence verifies as contradicted`)

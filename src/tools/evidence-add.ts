@@ -24,6 +24,14 @@ interface EvidenceAddSuccess {
   originVerified?: true
   /** True when `content` was supplied inline: the origin string is asserted, not verified. */
   originUnverified?: true
+  /** The originally requested URL when a redirect changed the final origin. */
+  requestedOrigin?: string
+  /** HTTP status code of a captured web response. */
+  originStatus?: number
+  /** True when the fetch provider capped the captured snapshot. */
+  originTruncated?: true
+  /** Decoded body kind of a captured web response. */
+  originContentKind?: 'html' | 'text'
 }
 
 /** The canonical domain-failure value (capability absence still throws). */
@@ -50,6 +58,10 @@ const OUTPUT_SCHEMA = {
     deduplicated: { type: 'boolean' },
     originVerified: { type: 'boolean' },
     originUnverified: { type: 'boolean' },
+    requestedOrigin: { type: 'string' },
+    originStatus: { type: 'integer' },
+    originTruncated: { type: 'boolean' },
+    originContentKind: { type: 'string', enum: ['html', 'text'] },
     error: {
       type: 'object',
       additionalProperties: false,
@@ -115,7 +127,7 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
             },
           },
         },
-        description: 'Optional session-event anchor (sessionId + eventRange); session-anchored evidence verifies as unverified (manual session-log review).',
+        description: 'Optional session-event anchor (sessionId + eventRange). It requires inline `content`; session-anchored evidence verifies as unverified (manual session-log review).',
       },
     },
     output: {
@@ -132,6 +144,10 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
             `sha256: ${result.hash}`,
             `origin: ${result.origin}`,
             `provenance: ${result.originVerified === true ? 'origin verified (captured by the plugin)' : 'origin UNVERIFIED (caller-supplied content; the ledger proves byte stability only)'}`,
+            ...(result.originStatus === undefined ? [] : [`http status: ${result.originStatus}`]),
+            ...(result.originContentKind === undefined ? [] : [`content kind: ${result.originContentKind}`]),
+            ...(result.originTruncated === true ? ['capture: TRUNCATED by the fetch provider — claims are checked against the stored partial bytes'] : []),
+            ...(result.requestedOrigin === undefined ? [] : [`requested origin: ${result.requestedOrigin} (final origin above)`]),
             `bytes: ${result.bytes}`,
           ].join('\n'),
         }]
@@ -141,6 +157,12 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
       exec.signal.throwIfAborted()
       const session = exec.agent?.session
       try {
+        if (args.sessionRef !== undefined && args.content === undefined) {
+          throw new ResearchReportError(
+            'INVALID_SESSION_REF',
+            'sessionRef requires inline content; auto-capture from the session log is not available in this build',
+          )
+        }
         const added = args.content !== undefined
           ? await service.addEvidence(
             {
@@ -165,6 +187,10 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
           deduplicated: added.deduplicated,
           ...(added.record.originVerified === true ? { originVerified: true as const } : {}),
           ...(added.record.originUnverified === true ? { originUnverified: true as const } : {}),
+          ...(added.record.requestedOrigin === undefined ? {} : { requestedOrigin: added.record.requestedOrigin }),
+          ...(added.record.originStatus === undefined ? {} : { originStatus: added.record.originStatus }),
+          ...(added.record.originTruncated === true ? { originTruncated: true as const } : {}),
+          ...(added.record.originContentKind === undefined ? {} : { originContentKind: added.record.originContentKind }),
         }
       } catch (error) {
         // The web capability being absent for a URL origin is a deployment

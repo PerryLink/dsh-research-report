@@ -12,7 +12,7 @@
 
 面向 DeepSeek Harness 的可核查研究报告引擎：claim 绑定不可变证据快照，数字与引文按字节核对，结果封存为版本化报告目录，封印就是、`manifest.json` 的 SHA-256。
 
-最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.1`（2026-12-12）。
+最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.2`（2026-12-15）。
 
 [安装](#三步上手) · [配置](#配置) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
@@ -117,7 +117,7 @@ dsh plugin --profile <name> add dsh-research-report
 - **交付前重审计与封存拦截**——封存前对每条绑定证据的 claim 离线重跑一次核查并写入 `verification.jsonl`；verdict drift、绑定证据被篡改/缺失、或审计日志序列化失败都会拦截封存（响亮失败，无 tunable）。
 - **证伪账本**——每条被证伪（disproven）或矛盾（contradicted）的 claim 记录进 `disconfirmation.jsonl`（claim + 证据引用 + 原因），并在报告的「证伪记录」附录列明。
 - **负知识**——被证伪的 claim 按其内容哈希记入 `disproofs.jsonl`；同一文本在证据未变时被复报会被强制置回 `disproven`，证据变化后才允许重新核验。
-- **只读 verifier 回环**——封存后先跑确定性兜底 `verifySealedReport`（零网络零模型）：重算封印与审计哈希、逐 claim 复核，把 machine-check 段落写入 `verifier-note.md`；挂载 `ctx.jobs` 时再派生只读 verifier job（模型复核为增强，绝不替代）。
+- **只读 verifier 回环**——封存后先跑确定性兜底 `verifySealedReport`（零网络零模型）：重算封印与审计哈希、逐 claim 复核，把 machine-check 段落写入 `verifier-note.md`；挂载 `ctx.jobs` 时再派生只读 verifier job，重跑同一套确定性核验（不是模型复核）。
 - **会话锚定证据**——`evidence_add` 支持可选 `sessionRef`（`sessionId` + `eventRange`，格式校验响亮失败）；锚点入账并在附录 B、manifest、`verification.jsonl` 登记。会话锚定证据诚实判 `unverified`（`会话锚定证据需人工回查会话日志`）。
 - **诚实缺口**——未核实/证据不足/有矛盾/已证伪的 claim 在正文中保留醒目标记 `[未核实]` / `[证据不足]` / `[与证据矛盾]` / `[已证伪]`，并在附录 A 列明。绝不静默通过。
 - **不做深研循环**——检索编排刻意复用官方底座：搜索/抓取走 `ctx.web`，长任务走 `ctx.jobs`。规划与综合交给模型（或上游插件）。
@@ -245,7 +245,7 @@ profile patch 覆盖示例：
 <details>
 <summary>没有配置 fetch provider 时会怎样？会静默降级吗？</summary>
 
-不会静默。官方 `dsh-base` 只挂搜索，配置 fetch provider 之前 URL 抓取会响亮失败（`WEB_UNAVAILABLE`/`WEB_PROVIDER_UNAVAILABLE`）；基于搜索的 `gather` 会把未捕获的来源列进缺口清单，绝不编造证据、绝不自动成稿。
+不会静默。官方 `dsh-base` 已经挂载 `web-fetch-http`（`fetchProvider: http`）；如果某个组合作没有挂载可用的 fetch provider，URL 抓取仍会响亮失败（`WEB_UNAVAILABLE`/`WEB_PROVIDER_UNAVAILABLE`）。默认 HTTP provider 不限制私有目标：需要内网隔离的部署必须使用网络隔离或 `tools/pre-execute` 策略，并覆盖 `evidence_add` / `research_report`（不能只限制 `web_fetch`）。基于搜索的 `gather` 会把未捕获的来源列进缺口清单，绝不编造证据、绝不自动成稿。
 
 </details>
 
@@ -276,7 +276,7 @@ profile patch 覆盖示例：
 - **来源真实性边界**——内容寻址只保证「这些字节没变」，不保证「这些字节来自该 `origin`」。只有经 `ctx.web` 抓取或 workspace 文件读取捕获的内容记 `originVerified`；内联内容记 `originUnverified`，并在 verdict、附录与 machine check 中显式标注。不要在报告中把它读成「来源已核实」。
 - **workspace 限制**——本地证据读取相对 workspace 根解析并拒绝逃逸（比较前两侧都经 `path.resolve`）。
 - **配置响亮失败**——非法边界在挂载期抛错；claim 引用不全、未知证据 id、id/内容冲突在组装期抛错。
-- **不碰凭据、无隐藏网络**——URL 抓取走 `ctx.web`（provider 选择、错误分类、SSRF 策略都留在部署方的 web provider）。
+- **不碰凭据、无隐藏网络**——URL 抓取走 `ctx.web`（provider 选择与错误分类留在部署方）。DSH 默认 HTTP provider 不限制 loopback/内网/云元数据地址；需要限制时须在部署侧用网络隔离或 `tools/pre-execute` 策略，且策略要覆盖 `evidence_add` / `research_report`，不能只覆盖 `web_fetch`。
 - **注册可逆**——所有贡献经 `ctx.effect()` / `register()`，卸载与热重载干净。
 
 ## 权限与数据
@@ -284,7 +284,7 @@ profile patch 覆盖示例：
 `dsh-research-report` 只消费公开 seam：`ctx.tools`、`ctx.systemPrompt`，以及可选的 `ctx.web` / `ctx.jobs` / `ctx.dataQuality`（调用时经 `ctx.get` 判空使用，绝不写入 inject）。写入只发生在配置的账本与报告根目录内（默认都是 workspace 本地目录）；本地文件读取不越出 workspace；网络访问只经 harness web seam——绝不直接 `fetch`。证据快照不可变且内容寻址；claim 登记不可变；核查结论只追加。
 
 - **manifest 声明的权限**：`fs:workspace-write`、`network:ctx-web-only`、`session:read`、`session:write`、`native-code:none`（见 `package.json` 的 `dshWorkshop` 段）。
-- **会话事件**：`research-report/evidence`、`research-report/verify`、`research-report/seal` 是自适应镜像；宿主认识该词表时才落盘，否则账本日志单独承担持久真相（见「已知限制」）。
+- **会话事件**：插件声明的 `research-report/evidence`、`research-report/verify`、`research-report/seal` 类型不会被 DSH 外部插件持久化层认识；DSH 0.3 的已知事件集合只包含仓库内类型，事件名注册面也已关闭。账本日志是唯一权威的持久事实源（见「已知限制」）。
 
 ## 已知限制
 
@@ -292,8 +292,8 @@ profile patch 覆盖示例：
 - **来源真实性不可离线重建**——`originUnverified` 的 evidence 只能证明字节自登记后未变；`originVerified` 必须在首次登记时由本插件经 `ctx.web` 抓取或从 workspace 读取。相同内容再次登记会复用既有记录（不会因为后一次是抓取就自动升级来源标记）。
 - **seal 是自签的，不是外部信任锚。** `sealHash` 只是 `manifest.json` 的 SHA-256：它说明报告目录自封存后未被改动，不说明是谁、何时封存。任何能写报告目录的人都能改写 manifest 并重算出匹配的 seal。签名密钥、第三方时间戳与透明日志不在本插件范围内；需要外部参照时，请从独立可信通道提供 `--seal`。
 - **零 claim 报告会真空通过。** 校验器只重检实际存在的 claim；没有 claim 的已封存报告会报告 `claimsChecked: 0`，且在哈希与章节都匹配时仍可能返回 `ok: true`。请把 `claimsChecked: 0` 视为“没有检查任何 claim”，而非正向保证；没有独立可信的期望 seal 时，无法发现自洽重写。
-- **会话事件自适应**——插件声明了类型化的 `research-report/evidence`、`research-report/verify`、`research-report/seal` 会话事件，但 0.1.5-alpha.1 的 `Session.append` 仍不提供 `ignorable` 选项、也没有插件事件注册面，所以只有宿主 build 认识这些类型时才真正落盘（否则持久化层会在恢复时拒绝该日志）。账本日志始终是权威的持久事实源。
-- **默认 profile 不挂载 fetch provider**——官方 `dsh-base` 只挂搜索，所以配置 fetch provider 之前 URL 抓取会响亮失败（`WEB_UNAVAILABLE`/`WEB_PROVIDER_UNAVAILABLE`）；基于搜索的 `gather` 会把未捕获的来源列入缺口清单。
+- **外部插件的会话事件不会落盘**——DSH 0.3.0-rc.2 的 `KNOWN_SESSION_EVENT_TYPES` 只包含仓库内类型；外部插件事件“by construction”在外，事件名注册面被拒绝，内部 `appendPluginRecord` 只供仓库内实验包使用。因此 `research-report/*` 事件在正常外部安装中不会进入会话日志；账本日志始终是权威的持久事实源。
+- **默认 HTTP provider 不限制私有目标**——官方 `dsh-base` 已挂载 `web-fetch-http`，其 HTTP provider 会访问 loopback、内网和云元数据地址；需要限制时必须另行部署网络隔离或 `tools/pre-execute` 策略，并覆盖 `evidence_add` / `research_report`。
 - **单 workspace 作用域**——账本与报告根目录在挂载时相对 harness 工作目录解析；多 workspace 部署应在各 profile 配置绝对路径。
 
 ## 与其他 DSH 插件的互操作性
@@ -311,7 +311,7 @@ profile patch 覆盖示例：
 
 | 维度 | 状态 |
 | --- | --- |
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1`（最近核验 2026-12-12）；`engines.dsh`：`>=0.2.2-0 <0.4.0-0`；DSH peer 包范围见 `package.json`。 |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.2`（最近核验 2026-12-15）；`engines.dsh`：`>=0.2.2-0 <0.4.0-0`；DSH peer 包范围见 `package.json`。 |
 | Node | `^24.22.3 \|\| >=26.13.1`，仅 ESM（`"type": "module"`） |
 | 平台 | 任何 DSH 可运行处（纯 host；网络只经 `ctx.web`） |
 | 模型 | 文本模型完全支持；核查是字节比对，不需要额外模型能力 |
@@ -342,8 +342,8 @@ pnpm run check:lockfile
 pnpm pack
 ```
 
-- `typecheck` 经已安装的 0.2.3-alpha.4 peer 解析 `@deepseek-ai/*`；`typecheck:ci` 关闭 `skipLibCheck` 并开启 `verbatimModuleSyntax` 对照已发布类型。两者都必须保持绿。
-- 测试使用 0.2.3-alpha.4 peer 的真实 `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime`；只有网络后端是注册进真实 `ctx.web` 注册表的脚本化 provider。
+- `typecheck` 经已安装的 0.3.0-rc.2 peer 解析 `@deepseek-ai/*`；`typecheck:ci` 关闭 `skipLibCheck` 并开启 `verbatimModuleSyntax` 对照已发布类型。两者都必须保持绿。
+- 测试使用 0.3.0-rc.2 peer 的真实 `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime`；只有网络后端是注册进真实 `ctx.web` 注册表的脚本化 provider。
 - 发布：`node scripts/release.mjs <x.y.z>`（bump、盖 CHANGELOG、重跑门禁、提交 + 打 tag；绝不 push）。
 
 README 的 hero 已换成**真实工具结果截图** `docs/assets/dsh-research-report-tool-card-2026-12-13.png`：`research_report` 在仓内 `fixtures/market-size.md` 示例市场规模快照（虚构测试文档）上真实运行（本地执行 `tool.execute()` + `tool.output.render()`；输入与 provider 回答取自仓内测试夹具或内置资源，构造说明记在同目录 `capture.json`），其输出经 `make-session.mjs` 构造成宿主校验通过的 v4 会话 fixture，再由隔离 `DSH_HOME` 中的 DSH dsh-v0.3.0-rc.1 Web UI 渲染并用 Playwright 截图（2026-12-13；采集管线见 [`00-live/fleet-2026-12-13/assets/toolview-capture/README.md`](https://github.com/PerryLink/deepseek-community-hub/blob/main/00-live/fleet-2026-12-13/assets/toolview-capture/README.md)）。程序生成的旧 hero、流程图与演示图保留在 `docs/assets/` 供外链使用，均为示意图。

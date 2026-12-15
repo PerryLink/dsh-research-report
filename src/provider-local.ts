@@ -227,10 +227,10 @@ function validateSessionRef(ref: SessionRef): void {
 
 /**
  * Start the read-only verifier job: re-run the deterministic sealed-report
- * verification and append the model-review section to `verifier-note.md`. The
- * model review is an enhancement over the always-run machine check. The review
- * text rides the job's output ring through {@link JobHandle.append}, which is
- * this line's only producer-side stream writer.
+ * verification and append its result to `verifier-note.md`. This is a
+ * deterministic re-verification, not a model review. The re-verification text
+ * rides the job's output ring through {@link JobHandle.append}, which is this
+ * line's only producer-side stream writer.
  * @param job - the registry-issued producer face (id + ring writers).
  * @param service - the provider (for `verifySealedReport`).
  * @param reportDir - the sealed report directory.
@@ -258,8 +258,8 @@ function startVerifierJob(
         '',
         '### Re-verification (read-only, deterministic)',
         '',
-        'Model review is an enhancement over the machine check above; this re-run',
-        'recomputes the same deterministic verification from the sealed directory.',
+        'This re-run recomputes the same deterministic verification from the',
+        'sealed directory. It is not a model review.',
         '',
         '```',
         renderMachineCheckMarkdown(result),
@@ -328,7 +328,13 @@ export class LocalResearchReportService extends ResearchReportService {
 
   /** Capture dependencies for the gather/capture paths. */
   private captureDeps(session?: Session): CaptureDeps {
-    return { web: this.web, fetchTimeoutMs: this.config.fetchTimeoutMs, workspaceRoot: this.workspaceRootFor(session) }
+    const llmProvider = session?.requestContext()?.provider
+    return {
+      web: this.web,
+      fetchTimeoutMs: this.config.fetchTimeoutMs,
+      workspaceRoot: this.workspaceRootFor(session),
+      ...(llmProvider === undefined ? {} : { llmProvider }),
+    }
   }
 
   /**
@@ -397,6 +403,10 @@ export class LocalResearchReportService extends ResearchReportService {
         content: input.content,
         capturedAt,
         originVerified: input.originVerified === true,
+        ...(input.requestedOrigin === undefined ? {} : { requestedOrigin: input.requestedOrigin }),
+        ...(input.originStatus === undefined ? {} : { originStatus: input.originStatus }),
+        ...(input.originTruncated === true ? { originTruncated: true } : {}),
+        ...(input.originContentKind === undefined ? {} : { originContentKind: input.originContentKind }),
         ...(input.journal === undefined ? {} : { journal: input.journal }),
         ...(input.year === undefined ? {} : { year: input.year }),
         ...(input.sessionRef === undefined ? {} : { sessionRef: input.sessionRef }),
@@ -445,7 +455,16 @@ export class LocalResearchReportService extends ResearchReportService {
     }
     const snapshot = await captureSnapshot(this.captureDeps(session), origin, signal)
     return this.addEvidence(
-      { title: title ?? snapshot.origin, origin: snapshot.origin, content: snapshot.content, originVerified: true },
+      {
+        title: title ?? snapshot.origin,
+        origin: snapshot.origin,
+        content: snapshot.content,
+        originVerified: true,
+        ...(snapshot.requestedOrigin === undefined ? {} : { requestedOrigin: snapshot.requestedOrigin }),
+        ...(snapshot.statusCode === undefined ? {} : { originStatus: snapshot.statusCode }),
+        ...(snapshot.truncated === true ? { originTruncated: true } : {}),
+        ...(snapshot.contentKind === undefined ? {} : { originContentKind: snapshot.contentKind }),
+      },
       session,
     )
   }
@@ -509,11 +528,15 @@ export class LocalResearchReportService extends ResearchReportService {
     const contents: string[] = []
     const broken: string[] = []
     const sessionAnchored: string[] = []
+    const truncated: string[] = []
     const originUnverifiedIds: string[] = []
     for (const evidenceId of claim.evidenceIds) {
       const record = await this.ledger.getEvidence(evidenceId)
       if (record?.sessionRef !== undefined) {
         sessionAnchored.push(`${evidenceId} → session ${record.sessionRef.sessionId} [${record.sessionRef.eventRange.start}-${record.sessionRef.eventRange.end}]`)
+      }
+      if (record?.originTruncated === true && !truncated.includes(evidenceId)) {
+        truncated.push(evidenceId)
       }
       if (record !== undefined && record.originVerified !== true && !originUnverifiedIds.includes(evidenceId)) {
         originUnverifiedIds.push(evidenceId)
@@ -571,10 +594,13 @@ export class LocalResearchReportService extends ResearchReportService {
     const provenanceNote = originUnverifiedIds.length === 0
       ? ''
       : ` | origin unverified: ${originUnverifiedIds.join(', ')} (content supplied by the caller; the ledger proves these bytes are unchanged, not that they came from the stated origin)`
+    const truncationNote = truncated.length === 0
+      ? ''
+      : ` | evidence snapshot truncated by the fetch provider: ${truncated.join(', ')} (claims were checked against the stored partial bytes)`
     return {
       claimId: claim.id,
       status: combined.status,
-      note: `${combined.note}${provenanceNote}`,
+      note: `${combined.note}${provenanceNote}${truncationNote}`,
       ...(originUnverifiedIds.length === 0
         ? {}
         : { originUnverified: true as const, originUnverifiedEvidenceIds: originUnverifiedIds }),
@@ -842,19 +868,20 @@ export class LocalResearchReportService extends ResearchReportService {
     await writeFile(path.join(reportDir, 'disconfirmation.jsonl'), disconfirmationText, 'utf8')
 
     // Read-only verifier: the deterministic machine check always runs and is
-    // written first; the optional model-review job is an enhancement. The seal
-    // is already durable here, so a verifier failure must not turn a successful
-    // seal into a tool error (issue #11) — record the failure in the note.
+    // written first; the optional job re-runs that same deterministic check.
+    // The seal is already durable here, so a verifier failure must not turn a
+    // successful seal into a tool error (issue #11) — record the failure in the
+    // note.
     const notePath = path.join(reportDir, 'verifier-note.md')
     let machineCheck: string
-    let modelStatus: string
+    let verifierStatus: string
     try {
       const machineResult = await this.verifySealedReport(reportDir, sealHash)
       machineCheck = renderMachineCheckMarkdown(machineResult)
-      modelStatus = this.spawnVerifier(reportDir, sealHash, notePath)
+      verifierStatus = this.spawnVerifier(reportDir, sealHash, notePath)
     } catch (error) {
       machineCheck = `**Verifier failed after the seal was written.** ${error instanceof Error ? error.message : String(error)}`
-      modelStatus = 'skipped: machine verifier failed'
+      verifierStatus = 'skipped: machine verifier failed'
     }
     const verifierNote = [
       '# Verifier note',
@@ -863,9 +890,9 @@ export class LocalResearchReportService extends ResearchReportService {
       '',
       machineCheck,
       '',
-      '## Model review (read-only)',
+      '## Deterministic re-verification (read-only)',
       '',
-      modelStatus,
+      verifierStatus,
       '',
     ].join('\n')
     await writeFile(notePath, verifierNote, 'utf8')
@@ -879,13 +906,20 @@ export class LocalResearchReportService extends ResearchReportService {
         verdicts,
       })
     })
-    return { reportDir, sealHash, verdicts, driftCount }
+    return {
+      reportDir,
+      sealHash,
+      verdicts,
+      driftCount,
+      truncatedEvidenceCount: records.filter(record => record.originTruncated === true).length,
+    }
   }
 
   /**
    * Spawn the optional read-only verifier job over `ctx.jobs`; return the
-   * model-review status line written into `verifier-note.md`. Without a jobs
-   * seam the model review is skipped gracefully (the machine check still ran).
+   * re-verification status line written into `verifier-note.md`. Without a jobs
+   * seam the re-verification is skipped gracefully (the machine check still
+   * ran).
    * @param reportDir - the sealed report directory.
    * @param expectedSealHash - the seal hash to recompute against.
    * @param notePath - the `verifier-note.md` path the job appends to.

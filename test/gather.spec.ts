@@ -14,6 +14,7 @@ import type { WebFetchProvider, WebSearchProvider } from '@deepseek-ai/dsh-web'
 import { executeTool, mountBase, mountPlugin, unmountBase, type BaseHarness } from './harness.ts'
 import { CaptureError, resolveWorkspacePath } from '../src/gather.ts'
 import type { EvidenceAddValue } from '../src/tools/evidence-add.ts'
+import type { LedgerQueryValue } from '../src/tools/ledger-query.ts'
 import type { ResearchReportValue } from '../src/tools/research-report.ts'
 
 const fibers: Array<{ dispose(): Promise<void> }> = []
@@ -30,7 +31,9 @@ function valueOf<T>(result: { isError: boolean; value?: unknown }): T {
 }
 
 /** A scripted fetch provider: one real implementation of the seam interface. */
-function scriptedFetch(routes: Record<string, { status: number; body: string } | 'throw'>): WebFetchProvider {
+function scriptedFetch(
+  routes: Record<string, { status: number; body: string; truncated?: boolean; kind?: 'html' | 'text'; finalUrl?: string } | 'throw'>,
+): WebFetchProvider {
   return {
     id: 'scripted-fetch',
     available: () => true,
@@ -38,7 +41,12 @@ function scriptedFetch(routes: Record<string, { status: number; body: string } |
       const route = routes[request.url]
       if (route === undefined) return { url: request.url, statusCode: 404, body: { kind: 'text', content: 'not found' }, truncated: false }
       if (route === 'throw') throw new Error('boom')
-      return { url: request.url, statusCode: route.status, body: { kind: 'text', content: route.body }, truncated: false }
+      return {
+        url: route.finalUrl ?? request.url,
+        statusCode: route.status,
+        body: { kind: route.kind ?? 'text', content: route.body },
+        truncated: route.truncated ?? false,
+      }
     },
   }
 }
@@ -118,6 +126,36 @@ describe('capture through the real web seam', () => {
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.error.code).toBe('FETCH_FAILED') // WebError WEB_PROVIDER_UNAVAILABLE wrapped
   })
+
+  it('records truncation, status, and request metadata instead of claiming a complete snapshot', async () => {
+    const base = await setup('gather-fetch-truncated')
+    base.ctx.web.registerFetchProvider(scriptedFetch({
+      'https://example.com/long': { status: 200, body: '部分快照 1,280 亿元', truncated: true, kind: 'html' },
+    }))
+    const added = valueOf<EvidenceAddValue>(await executeTool(base, 'evidence_add', { origin: 'https://example.com/long' }))
+    expect(added.ok).toBe(true)
+    if (!added.ok) return
+    expect(added.originTruncated).toBe(true)
+    expect(added.originStatus).toBe(200)
+    expect(added.originContentKind).toBe('html')
+
+    const queried = valueOf<LedgerQueryValue>(await executeTool(base, 'ledger_query', { evidenceId: added.evidenceId }))
+    expect(queried.kind).toBe('evidence')
+
+    const sealed = valueOf<ResearchReportValue>(await executeTool(base, 'research_report', {
+      topic: '截断快照',
+      sections: [{ heading: '市场规模', paragraphs: [{ text: '2025 年市场规模为 1,280 亿元。', claimIds: ['c1'] }] }],
+      claims: [{ id: 'c1', text: '市场规模为 1,280 亿元', evidenceIds: [added.evidenceId] }],
+      evidenceRefs: [added.evidenceId],
+    }))
+    expect(sealed.kind).toBe('sealed')
+    if (sealed.kind !== 'sealed') return
+    expect(sealed.truncatedEvidenceCount).toBe(1)
+    const report = await import('node:fs/promises').then(fs => fs.readFile(sealed.reportFile, 'utf8'))
+    expect(report).toContain('Evidence truncation: 1 snapshot(s)')
+    expect(report).toContain('⚠️ truncated')
+    expect(sealed.verdicts[0]?.note).toContain('evidence snapshot truncated')
+  })
 })
 
 describe('gather candidates', () => {
@@ -138,6 +176,37 @@ describe('gather candidates', () => {
     // Nothing was assembled.
     const summary = await executeTool(base, 'ledger_query', {})
     expect(summary.isError).toBe(false)
+  })
+
+  it('passes the calling session model route to ctx.web.search', async () => {
+    const base = await setup('gather-search-route')
+    let observedRoute: string | undefined
+    const provider: WebSearchProvider = {
+      id: 'route-search',
+      available: () => true,
+      async search(request) {
+        observedRoute = request.llmProvider
+        return { sources: [], truncated: false }
+      },
+    }
+    base.ctx.web.registerSearchProvider(provider)
+    base.session.append('request/context', { provider: 'deepseek-account', model: 'test-model' })
+    const result = valueOf<ResearchReportValue>(await executeTool(base, 'research_report', { topic: '路由', gather: true }))
+    expect(result.kind).toBe('gathered')
+    expect(observedRoute).toBe('deepseek-account')
+  })
+
+  it('flags a truncated gathered snapshot as a gap and on the candidate', async () => {
+    const base = await setup('gather-truncated')
+    base.ctx.web.registerSearchProvider(scriptedSearch(['https://example.com/long']))
+    base.ctx.web.registerFetchProvider(scriptedFetch({
+      'https://example.com/long': { status: 200, body: '部分快照', truncated: true },
+    }))
+    const result = valueOf<ResearchReportValue>(await executeTool(base, 'research_report', { topic: '截断', gather: true }))
+    expect(result.kind).toBe('gathered')
+    if (result.kind !== 'gathered') return
+    expect(result.candidates[0]?.truncated).toBe(true)
+    expect(result.gaps.some(gap => gap.includes('truncated by the fetch provider'))).toBe(true)
   })
 })
 

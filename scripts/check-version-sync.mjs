@@ -31,11 +31,19 @@ for (const file of ['README.md', 'README-en.md']) {
   }
 }
 
+const versionSource = fs.readFileSync(path.join(root, 'src', 'version.ts'), 'utf8')
+const versionMatch = versionSource.match(/export const VERSION = '([^']+)'/u)
+if (versionMatch === null) {
+  failures.push('src/version.ts: no hardcoded VERSION export found')
+} else if (versionMatch[1] !== version) {
+  failures.push(`src/version.ts: says ${versionMatch[1]}, package.json says ${version}`)
+}
+
 const dshVersions = pkg.dshWorkshop?.compatibility?.dshVersions
 if (!Array.isArray(dshVersions)) {
   warnings.push('dshWorkshop.compatibility.dshVersions is missing')
 } else {
-  for (const required of ['0.2.2-rc.5', '0.2.3-alpha.4']) {
+  for (const required of ['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0-rc.2']) {
     if (!dshVersions.includes(required)) failures.push(`dshVersions is missing ${required}`)
   }
 }

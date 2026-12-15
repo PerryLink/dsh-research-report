@@ -93,6 +93,7 @@ writeFileSync(changelogPath, changelog)
 // 3. Full gate against the bumped version; revert on failure.
 try {
   if (!skipGate) {
+    run('pnpm', ['run', 'check:version'])
     run('pnpm', ['run', 'typecheck'])
     run('pnpm', ['run', 'typecheck:ci'])
     run('pnpm', ['test'])
