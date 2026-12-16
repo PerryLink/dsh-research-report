@@ -236,4 +236,51 @@ describe('dataQuality bridge integration (optional ctx.get seam)', () => {
     expect(captured?.dataset).toBe('fixtures/growth.csv')
     expect(captured?.citations[0]).toMatchObject({ id: 'c1', path: 'rows[3].nav', value: 11.3, tolerance: 0.01 })
   })
+
+  it('prefers verifyCitationsIn and passes the workspace root when the provider offers it', async () => {
+    const base = await mountBase('bridge-workspace')
+    bases.push(base)
+    disposers.push(await mountPlugin(base, { workspaceRoot: process.cwd() }))
+    let workspaceArg: string | undefined
+    let legacyCalls = 0
+    let captured: CitationCheckRequest | undefined
+    const bridge: DataQualityBridge = {
+      async verifyCitations() {
+        legacyCalls += 1
+        throw new Error('legacy verifyCitations should not be called when verifyCitationsIn exists')
+      },
+      async verifyCitationsIn(workspace, request) {
+        workspaceArg = workspace
+        captured = request
+        return { results: request.citations.map(citation => ({ id: citation.id, status: 'verified' as const, actual: citation.value })) }
+      },
+    }
+    disposers.push(asDisposer(base.ctx.provide('dataQuality', bridge)))
+
+    const added = valueOf<EvidenceAddValue>(await executeTool(base, 'evidence_add', { origin: 'fixtures/growth.md', title: '增长率快照' }))
+    expect(added.ok).toBe(true)
+    if (!added.ok) return
+    const id = added.evidenceId
+
+    const sealed = valueOf<ResearchReportValue>(await executeTool(base, 'research_report', {
+      topic: '工作区桥接',
+      title: '工作区桥接（数据质量）',
+      sections: [{ heading: '增长率', paragraphs: [{ text: '2025 年同比增长率为 11.3%。', claimIds: ['c1'] }] }],
+      claims: [{
+        id: 'c1',
+        text: '同比增长率为 11.3%',
+        evidenceIds: [id],
+        dataset: 'fixtures/growth.csv',
+        citations: [{ id: 'c1', path: 'rows[3].nav', value: 11.3 }],
+      }],
+      evidenceRefs: [id],
+    }))
+    expect(sealed.kind).toBe('sealed')
+    if (sealed.kind !== 'sealed') return
+    expect(sealed.verdicts.find(verdict => verdict.claimId === 'c1')?.status).toBe('verified')
+    expect(legacyCalls).toBe(0)
+    expect(workspaceArg).toBe(process.cwd())
+    expect(captured?.dataset).toBe('fixtures/growth.csv')
+    expect(captured?.citations[0]).toMatchObject({ id: 'c1', path: 'rows[3].nav', value: 11.3 })
+  })
 })

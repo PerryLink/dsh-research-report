@@ -64,6 +64,14 @@ export interface DataQualityBridge {
    * @returns per-citation outcomes.
    */
   verifyCitations(request: CitationCheckRequest): Promise<CitationCheckResult>
+  /**
+   * Workspace-aware variant offered by newer `dsh-data-quality` providers.
+   * Kept optional so older providers remain usable.
+   * @param workspace - absolute workspace root that owns the dataset.
+   * @param request - the dataset and its citations.
+   * @returns per-citation outcomes.
+   */
+  verifyCitationsIn?(workspace: string, request: CitationCheckRequest): Promise<CitationCheckResult>
 }
 
 // ── Byte-level citation extraction ──────────────────────────────────────────

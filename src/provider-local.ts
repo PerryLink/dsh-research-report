@@ -1156,7 +1156,12 @@ export class LocalResearchReportService extends ResearchReportService {
         }
       } else {
         try {
-          bridge = mapBridgeResults(await dataQuality.verifyCitations({ dataset: claim.dataset, citations: claim.citations }))
+          const request = { dataset: claim.dataset, citations: claim.citations }
+          bridge = mapBridgeResults(
+            typeof dataQuality.verifyCitationsIn === 'function'
+              ? await dataQuality.verifyCitationsIn(this.workspaceRootFor(session), request)
+              : await dataQuality.verifyCitations(request),
+          )
         } catch (error) {
           bridge = {
             status: 'unverified',

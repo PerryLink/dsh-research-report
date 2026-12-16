@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Optional workspace-aware numeric bridge: when `ctx.dataQuality` exposes the newer `verifyCitationsIn(workspace, request)` method, dataset citations are checked against the claim's resolved workspace root; older providers still use the frozen `verifyCitations(request)` fallback. No declared dependency or frozen contract changes.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added
