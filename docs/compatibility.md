@@ -47,5 +47,5 @@ This file keeps no separate version matrix of its own.
   `ctx.commands`, `ctx.sessionQuery`, `ctx.llm`, and `ctx.dataQuality` are optional;
   absent services fail closed or write an explicit skipped advisory/status file.
 - Release history: npm skipped `0.4.8`–`0.4.12` while GitHub tags/releases existed;
-  those versions are not retroactively published. `0.5.0` is the local feature
-  release and publishing requires explicit authorization.
+  those versions are not retroactively published. `0.5.0` was the P0–P3 feature
+  release; `0.5.1` is the current release.

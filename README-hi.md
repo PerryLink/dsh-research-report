@@ -6,7 +6,7 @@
 
 # dsh-research-report
 
-वर्तमान संस्करण `0.5.0`।
+वर्तमान संस्करण `0.5.1`।
 
 **ऐसी रिपोर्ट सौंपें जिसके हर निष्कर्ष को कोई भी अपनी मशीन पर ऑफ़लाइन दोबारा जाँच सके — manifest में सूचीबद्ध किसी भी सीलबंद फ़ाइल की एक बाइट बदलिए और सील हैश मेल खाना बंद कर देगा।**
 
@@ -333,7 +333,7 @@ dsh-research-verify --report <dir> [--seal <sha256>] [--ledger <dir>] [--public-
 
 Peer निर्भरताएँ: `@deepseek-ai/cordis ^4.0.5-alpha.1 || ~4.2.0-alpha.3`, `@deepseek-ai/schemastery ^3.18.5-alpha.1 || ~3.20.0-alpha.3`, और `@deepseek-ai/dsh-session`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-system-prompt`, `@deepseek-ai/dsh-web`, `@deepseek-ai/dsh-jobs` तथा वैकल्पिक `@deepseek-ai/dsh-commands` (श्रेणियाँ `package.json` में)। वैकल्पिक सहोदर (कभी अनिवार्य नहीं): कैप्चर के लिए `ctx.web`, job के लिए `ctx.jobs`, `/research-report` के लिए `ctx.commands`, सत्र एंकर के लिए `ctx.sessionQuery`, advisory के लिए `ctx.llm`, डेटासेट उद्धरण मिलान के लिए `ctx.dataQuality`।
 
-संस्करण-इतिहास नोट: npm ने `0.4.8`–`0.4.12` छोड़ दिए जबकि GitHub पर tag/release मौजूद थे; वे संस्करण बाद में प्रकाशित नहीं किए जाएँगे। `0.5.0` इस कार्य वाला स्थानीय फ़ीचर संस्करण है; प्रकाशन के लिए स्पष्ट अनुमति आवश्यक है।
+संस्करण-इतिहास नोट: npm ने `0.4.8`–`0.4.12` छोड़ दिए जबकि GitHub पर tag/release मौजूद थे; वे संस्करण बाद में प्रकाशित नहीं किए जाएँगे। `0.5.0` P0–P3 फ़ीचर संस्करण था; `0.5.1` वर्तमान संस्करण है।
 
 ## इकोसिस्टम और गुणवत्ता
 

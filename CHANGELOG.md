@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.1] - 2026-12-16
 
 - Optional workspace-aware numeric bridge: when `ctx.dataQuality` exposes the newer `verifyCitationsIn(workspace, request)` method, dataset citations are checked against the claim's resolved workspace root; older providers still use the frozen `verifyCitations(request)` fallback. No declared dependency or frozen contract changes.
 
@@ -36,7 +36,7 @@
 
 - Verified the plugin against DeepSeek Harness `0.3.0-rc.2` (dev/test peers, five-language README stamps), added `0.3.0-rc.2` to `dshWorkshop.compatibility.dshVersions`, and added the 0.3 line to the compatibility workflow.
 - Added the optional `@deepseek-ai/dsh-commands` peer and declared `network:ctx-llm` in package metadata for advisory review.
-- Release-integrity note: npm historically skipped `0.4.8`–`0.4.12` while GitHub tags/releases existed. Those releases are not retroactively republished here; publication requires explicit release authorization. Version `0.5.0` is the local feature release containing the P0–P3 work above.
+- Release-integrity note: npm historically skipped `0.4.8`–`0.4.12` while GitHub tags/releases existed. Those releases are not retroactively republished here; publication requires explicit release authorization. Version `0.5.0` was the feature release containing the P0–P3 work above; `0.5.1` is the current release.
 
 ## [0.4.14] - 2026-12-15
 

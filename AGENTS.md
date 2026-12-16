@@ -46,7 +46,7 @@ Standalone DeepSeek Harness plugin repository (`dsh-research-report`). Developme
 
 ## Release
 
-`node scripts/release.mjs <x.y.z>` bumps package.json + `src/version.ts`, stamps the CHANGELOG `[Unreleased]` section, re-runs the full gate, and commits + tags (never pushes). `git push origin main --follow-tags` triggers `.github/workflows/release.yml`, which re-runs the gate, publishes to npm with provenance, and creates the GitHub Release from the stamped CHANGELOG section. Version `0.5.0` is the local feature release; the historical npm gap `0.4.8`–`0.4.12` is documented in the CHANGELOG and was not retroactively published.
+`node scripts/release.mjs <x.y.z>` bumps package.json + `src/version.ts`, stamps the CHANGELOG `[Unreleased]` section, re-runs the full gate, and commits + tags (never pushes). `git push origin main --follow-tags` triggers `.github/workflows/release.yml`, which re-runs the gate, publishes to npm with provenance, and creates the GitHub Release from the stamped CHANGELOG section. Version `0.5.1` is the current release after the `0.5.0` P0–P3 feature release; the historical npm gap `0.4.8`–`0.4.12` is documented in the CHANGELOG and was not retroactively published.
 
 ## Docs
 

@@ -6,7 +6,7 @@
 
 # dsh-research-report
 
-当前版本 `0.5.0`。
+当前版本 `0.5.1`。
 
 **交出一份报告，每条结论都能被任何人在自己机器上离线复核——报告清单列出的密封文件里，任何一个字节被改，密封哈希就会对不上。**
 
@@ -338,7 +338,7 @@ profile patch 覆盖示例：
 
 Peer 依赖：`@deepseek-ai/cordis ^4.0.5-alpha.1 || ~4.2.0-alpha.3`、`@deepseek-ai/schemastery ^3.18.5-alpha.1 || ~3.20.0-alpha.3`，以及 `@deepseek-ai/dsh-session`、`@deepseek-ai/dsh-tools`、`@deepseek-ai/dsh-system-prompt`、`@deepseek-ai/dsh-web`、`@deepseek-ai/dsh-jobs` 和可选的 `@deepseek-ai/dsh-commands`（范围见 `package.json`）。可选兄弟（绝不强制）：`ctx.web` 抓取、`ctx.jobs` 后台 job、`ctx.commands` 的 `/research-report`、`ctx.sessionQuery` 会话锚点、`ctx.llm` advisory 复核、`ctx.dataQuality` 数据集引文交叉核对。
 
-版本历史说明：npm 之前跳过 `0.4.8`–`0.4.12`（GitHub 有对应 tag/release），这些版本不会补发。`0.5.0` 是承载本轮工作的本地功能版本；发布仍需明确授权。
+版本历史说明：npm 之前跳过 `0.4.8`–`0.4.12`（GitHub 有对应 tag/release），这些版本不会补发。`0.5.0` 是承载 P0–P3 工作的功能版本；`0.5.1` 是当前版本。
 
 ## 生态与质量
 
