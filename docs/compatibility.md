@@ -32,8 +32,8 @@ This file keeps no separate version matrix of its own.
 - `pnpm run check` — aggregate gate, declared in `package.json`.
 - `pnpm test` — `vitest run`
 - In this pass the unit/composition suites and typecheck ran against the installed
-  `0.3.0-rc.2` peers. The `compat.yml` workflow additionally performs profile
-  install/mount smoke tests for `0.2.2-rc.5`, `0.2.3-alpha.4`, and `0.3.0-rc.2`;
+  `0.3.0-rc.3` peers. The `compat.yml` workflow additionally performs profile
+  install/mount smoke tests for `0.2.2-rc.5`, `0.2.3-alpha.4`, and `0.3.0-rc.3`;
   those profile smoke jobs are not run by the local unit/composition pass.
 
 ## Known limitations

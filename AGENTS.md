@@ -20,13 +20,13 @@ Standalone DeepSeek Harness plugin repository (`dsh-research-report`). Developme
 - `client.js` — optional DSH browser module (`dsh.client`, `exports["./client"]`) registering the keyed `research_report` result card and locale dictionaries.
 - `src/tools/` — the four Consumers: `evidence_add`, `research_report` (sealed | background | gathered branches), `ledger_query`, `research_trail`.
 - `scripts/` — `prepare.mjs` (self-contained build), `verify-self-contained.mjs`, `verify-artifacts.mjs`, `check-readme-sync.mjs` (five-language gate), `verify-frozen-contract.mjs` (cross-plugin contract gate), `loader-runner.mjs` (real Loader composition runner), `release.mjs` (bump + stamp + gate + commit + tag, never pushes), `changelog-section.mjs`, `fix-dts.mjs`.
-- `test/` — vitest; REAL `Context`/`SessionStore`/`Session`/`SystemPrompt`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` from the 0.3.0-rc.2 peers. Only the network backends are scripted providers registered through the real `ctx.web` registries; background-job tests run unowned (the minimal harness agent is not enrolled in a real agents registry, which job-ownership validation requires).
+- `test/` — vitest; REAL `Context`/`SessionStore`/`Session`/`SystemPrompt`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` from the 0.3.0-rc.3 peers. Only the network backends are scripted providers registered through the real `ctx.web` registries; background-job tests run unowned (the minimal harness agent is not enrolled in a real agents registry, which job-ownership validation requires).
 - The advisory tests use a scripted `ctx.llm` service and real `ctx.jobs`; command tests mount the real `CommandRuntime`; the client test executes `client.js` in a VM with a minimal React factory.
 - `fixtures/` — three local documents for the keyless end-to-end flow (evidence → seal → tamper → contradicted).
 
 ## Hard rules applied here
 
-- **The ledger is the source of truth.** DSH 0.3.0-rc.2's `KNOWN_SESSION_EVENT_TYPES` contains only in-repository types; out-of-tree plugin events are outside it by construction and event-name registration was rejected. The `research-report/*` events therefore never persist in a normal external installation; the adaptive append gate stays false and the ledger journals are authoritative. Never append unconditionally.
+- **The ledger is the source of truth.** DSH 0.3.0-rc.3's `KNOWN_SESSION_EVENT_TYPES` contains only in-repository types; out-of-tree plugin events are outside it by construction and event-name registration was rejected. The `research-report/*` events therefore never persist in a normal external installation; the adaptive append gate stays false and the ledger journals are authoritative. Never append unconditionally.
 - **Snapshots are immutable.** Same content dedupes; an id reused with different content fails loud; a "tampered" object is never "repaired" — verification over it yields `contradicted`.
 - **A seal covers the manifest and every manifest-listed file.** The verifier rejects missing/tampered listed files and unregistered files, except the known post-seal artifacts `manifest.json`, `verifier-note.md`, `advisory-review.json`, and `signature.json`. The tagline/README must not imply those post-seal artifacts are covered.
 - **Gaps and contradictions are explicit.** Unverified/contradicted claims keep body markers and populate Appendix A; gather never fabricates evidence and never auto-assembles.
@@ -42,7 +42,7 @@ Standalone DeepSeek Harness plugin repository (`dsh-research-report`). Developme
 
 `pnpm run check && pnpm pack` (the aggregate gate includes lint, version/README sync, typecheck, tests, coverage, self-contained/lockfile checks, frozen contract, build, and artifact checks). `pnpm pack` is the final packaging smoke.
 
-- `typecheck` resolves `@deepseek-ai/*` through the installed 0.3.0-rc.2 peers; `typecheck:ci` clears `skipLibCheck` and enables `verbatimModuleSyntax` against the published types. Both must stay green.
+- `typecheck` resolves `@deepseek-ai/*` through the installed 0.3.0-rc.3 peers; `typecheck:ci` clears `skipLibCheck` and enables `verbatimModuleSyntax` against the published types. Both must stay green.
 
 ## Release
 
