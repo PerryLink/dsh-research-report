@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.2] - 2026-12-17
+
+### Changed
+
+- Rebaseline to DeepSeek Harness 0.3.0-rc.3 (Cordis 4.2.1): refresh devDependencies, lockfile, compatibility list, compat matrix, README version notes and compatibility docs. Existing rc.2 audit fixes are unchanged; no runtime behavior changes.
+
 ## [0.5.1] - 2026-12-16
 
 - Optional workspace-aware numeric bridge: when `ctx.dataQuality` exposes the newer `verifyCitationsIn(workspace, request)` method, dataset citations are checked against the claim's resolved workspace root; older providers still use the frozen `verifyCitations(request)` fallback. No declared dependency or frozen contract changes.
