@@ -6,13 +6,13 @@
 
 # dsh-research-report
 
-Versão atual `0.5.2`.
+Versão atual `0.5.3`.
 
 **Entregue um relatório cujas conclusões qualquer pessoa pode reverificar offline na própria máquina: mude um byte de qualquer arquivo selado listado no manifesto e o hash do selo deixa de bater.**
 
 Motor de relatórios de pesquisa verificáveis para o DeepSeek Harness: cada claim é vinculado a snapshots de evidência imutáveis, números e citações são conferidos byte a byte, e o resultado é selado num diretório de relatório versionado cujo selo é o SHA-256 do, `manifest.json`.
 
-Última verificação: DeepSeek Harness `dsh-v0.3.0-rc.3` (2026-12-17).
+Última verificação: DeepSeek Harness `dsh-v0.3.0-rc.4` (2026-12-18).
 
 [Instalar](#instalação-em-três-passos) · [Configuração](#configuração) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
@@ -305,7 +305,7 @@ O `dsh-research-report` consome apenas seams públicos: `ctx.tools`, `ctx.system
 - **O selo é autoemitido, a menos que você distribua uma chave pública externa.** `sealHash` é apenas o SHA-256 de `manifest.json`: prova que o manifesto e os arquivos selados listados não mudaram, não quem o selou nem quando. A assinatura Ed25519 opcional `signature.json` liga os bytes do manifesto a uma chave configurada, mas só vira âncora externa se a chave pública chegar ao verificador por um canal independente. Carimbos de tempo de terceiros e logs de transparência estão fora do escopo; passe `--seal` e/ou `--public-key` de um canal independente.
 - **Artefatos pós-selo ficam fora do selo** — `verifier-note.md`, `signature.json` e `advisory-review.json` são escritos ou anexados depois do selo; a lista do manifesto exige todos os arquivos selados e rejeita os não registrados, exceto esses artefatos conhecidos. Achados advisory são opinião do modelo e nunca alteram veredicto, manifesto ou `ok`.
 - **Relatórios sem claims passam de forma vacua.** O verificador só recheca os claims presentes; um relatório selado sem claims informa `claimsChecked: 0` e ainda pode retornar `ok: true` quando os hashes e as seções coincidem. Trate `claimsChecked: 0` como “nada foi verificado”, não como garantia positiva; sem um selo esperado de confiança independente, uma reescrita autoconsistente não é detectável.
-- **Eventos de sessão de plugins externos nunca chegam ao log do host** — `KNOWN_SESSION_EVENT_TYPES` do DSH 0.3.0-rc.3 contém apenas tipos do repositório; eventos de plugins downstream ficam fora por construção, o registro de nomes de eventos foi rejeitado e o `appendPluginRecord` interno é restrito a pacotes experimentais do repositório. Por isso os eventos `research-report/*` não persistem numa instalação externa normal; os diários do ledger são sempre a fonte durável de verdade.
+- **Eventos de sessão de plugins externos nunca chegam ao log do host** — `KNOWN_SESSION_EVENT_TYPES` do DSH 0.3.0-rc.4 contém apenas tipos do repositório; eventos de plugins downstream ficam fora por construção, o registro de nomes de eventos foi rejeitado e o `appendPluginRecord` interno é restrito a pacotes experimentais do repositório. Por isso os eventos `research-report/*` não persistem numa instalação externa normal; os diários do ledger são sempre a fonte durável de verdade.
 - **O provedor HTTP padrão não restringe alvos privados** — o `dsh-base` distribuído monta `web-fetch-http`, cujo provedor HTTP alcança loopback, rede privada e metadados de nuvem; restringi-lo exige confinamento de rede ou uma política `tools/pre-execute` cobrindo `evidence_add` e `research_report`.
 - **Execution host local only** — as quatro ferramentas de arquivo omitem `host` propositalmente, então o pipeline de ferramentas do DSH rejeita um alvo remoto antes do despacho; uma chamada de serviço/comando que observa uma seleção remota falha com `REMOTE_HOST_UNSUPPORTED`. O plugin não grava ledgers nem relatórios numa máquina remota.
 - **Serviços opcionais mudam a superfície** — âncoras de sessão exigem `ctx.sessionQuery`; `/research-report` exige `ctx.commands`; a revisão advisory exige `ctx.llm` + `ctx.jobs` e uma rota de modelo capturada. A ausência falha fechada ou gera um arquivo advisory skipped explícito.
@@ -326,14 +326,14 @@ Este plugin não disputa estruturalmente recursos de outro plugin:
 
 | Superfície | Estado |
 | --- | --- |
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.3` (verificado em 2026-12-17); `engines.dsh`: `>=0.2.2-0 <0.4.0-0`; as faixas de peers DSH estão em `package.json`. |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.4` (verificado em 2026-12-18); `engines.dsh`: `>=0.2.2-0 <0.4.0-0`; as faixas de peers DSH estão em `package.json`. |
 | Node | `^24.22.3 \|\| >=26.13.1`, somente ESM (`"type": "module"`) |
 | Plataformas | Onde o DSH rodar (ferramentas host + cartão de navegador opcional; rede via `ctx.web` e advisory opcional via `ctx.llm`) |
 | Modelo | Modelos de texto totalmente suportados; a verificação determinística é comparação de bytes e não precisa de modelo. A revisão advisory opcional usa a rota de modelo capturada da sessão. |
 
 Dependências peer: `@deepseek-ai/cordis ^4.0.5-alpha.1 || ~4.2.0-alpha.3`, `@deepseek-ai/schemastery ^3.18.5-alpha.1 || ~3.20.0-alpha.3`, e `@deepseek-ai/dsh-session`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-system-prompt`, `@deepseek-ai/dsh-web`, `@deepseek-ai/dsh-jobs` e o opcional `@deepseek-ai/dsh-commands` (faixas em `package.json`). Irmãos opcionais (nunca obrigatórios): `ctx.web` para captura, `ctx.jobs` para jobs, `ctx.commands` para `/research-report`, `ctx.sessionQuery` para âncoras, `ctx.llm` para advisory, `ctx.dataQuality` para cruzamento de citações.
 
-Nota de histórico de versões: o npm pulou `0.4.8`–`0.4.12` enquanto tags/releases existiam no GitHub; essas versões não são republicadas retroativamente. `0.5.0` foi a versão de recursos P0–P3; `0.5.2` é a versão atual.
+Nota de histórico de versões: o npm pulou `0.4.8`–`0.4.12` enquanto tags/releases existiam no GitHub; essas versões não são republicadas retroativamente. `0.5.0` foi a versão de recursos P0–P3; `0.5.3` é a versão atual.
 
 ## Ecossistema e qualidade
 
@@ -359,8 +359,8 @@ pnpm run check:lockfile
 pnpm pack
 ```
 
-- `typecheck` resolve `@deepseek-ai/*` pelos peers 0.3.0-rc.3 instalados; `typecheck:ci` remove `skipLibCheck` e habilita `verbatimModuleSyntax` contra os tipos publicados. Ambos precisam ficar verdes.
-- Os testes usam os `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` reais dos peers 0.3.0-rc.3; apenas os backends de rede são provedores scriptados registrados nos registros reais de `ctx.web`.
+- `typecheck` resolve `@deepseek-ai/*` pelos peers 0.3.0-rc.4 instalados; `typecheck:ci` remove `skipLibCheck` e habilita `verbatimModuleSyntax` contra os tipos publicados. Ambos precisam ficar verdes.
+- Os testes usam os `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` reais dos peers 0.3.0-rc.4; apenas os backends de rede são provedores scriptados registrados nos registros reais de `ctx.web`.
 - Release: `node scripts/release.mjs <x.y.z>` (bump, carimba CHANGELOG, reexecuta a porta, commit + tag; nunca faz push).
 
 O hero do README é agora uma **captura real do cartão de resultado da ferramenta**, `docs/assets/dsh-research-report-tool-card-2026-12-13.png`: `research_report` foi executada de verdade sobre o fixture `fixtures/market-size.md` do repositório (o snapshot de teste fictício) (execução local de `tool.execute()` + `tool.output.render()`; as entradas e respostas dos fornecedores vêm de fixtures do repositório ou recursos incluídos, e a construção da entrada está registada no `capture.json` ao lado); a sua saída foi transformada por `make-session.mjs` numa sessão fixture v4 validada pelo host, renderizada pela interface web do DSH dsh-v0.3.0-rc.1 num `DSH_HOME` isolado e capturada com Playwright (2026-12-13; pipeline de captura: [`00-live/fleet-2026-12-13/assets/toolview-capture/README.md`](https://github.com/PerryLink/deepseek-community-hub/blob/main/00-live/fleet-2026-12-13/assets/toolview-capture/README.md)). Os banners hero antigos gerados, o diagrama de fluxo e as imagens de demonstração permanecem em `docs/assets/` para ligações externas e continuam a ser mockups ilustrativos.

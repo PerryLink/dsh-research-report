@@ -6,13 +6,13 @@
 
 # dsh-research-report
 
-当前版本 `0.5.2`。
+当前版本 `0.5.3`。
 
 **交出一份报告，每条结论都能被任何人在自己机器上离线复核——报告清单列出的密封文件里，任何一个字节被改，密封哈希就会对不上。**
 
 面向 DeepSeek Harness 的可核查研究报告引擎：claim 绑定不可变证据快照，数字与引文按字节核对，结果封存为版本化报告目录，封印就是、`manifest.json` 的 SHA-256。
 
-最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.3`（2026-12-17）。
+最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.4`（2026-12-18）。
 
 [安装](#三步上手) · [配置](#配置) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
@@ -310,7 +310,7 @@ profile patch 覆盖示例：
 - **seal 默认是自签的，除非你通过独立通道分发公钥。** `sealHash` 只是 `manifest.json` 的 SHA-256：它说明 manifest 与清单内的密封文件自封存后未被改动，不说明是谁、何时封存。可选的 Ed25519 `signature.json` 把 manifest 精确字节绑到配置密钥，但只有匹配公钥经独立通道到达验证者时，它才成为外部信任锚。第三方时间戳与透明日志不在本插件范围内；需要外部参照时，请从独立可信通道提供 `--seal` 和/或 `--public-key`。
 - **封存后产物在 seal 之外**——`verifier-note.md`、`signature.json`、`advisory-review.json` 是在封存后写入或追加的；文件清单要求所有密封文件、拒绝未登记文件，但允许这些已知封存后产物。advisory 发现只是模型意见，绝不改变 verdict、manifest 或 `ok`。
 - **零 claim 报告会真空通过。** 校验器只重检实际存在的 claim；没有 claim 的已封存报告会报告 `claimsChecked: 0`，且在哈希与章节都匹配时仍可能返回 `ok: true`。请把 `claimsChecked: 0` 视为“没有检查任何 claim”，而非正向保证；没有独立可信的期望 seal 时，无法发现自洽重写。
-- **外部插件的会话事件不会落盘**——DSH 0.3.0-rc.3 的 `KNOWN_SESSION_EVENT_TYPES` 只包含仓库内类型；外部插件事件“by construction”在外，事件名注册面被拒绝，内部 `appendPluginRecord` 只供仓库内实验包使用。因此 `research-report/*` 事件在正常外部安装中不会进入会话日志；账本日志始终是权威的持久事实源。
+- **外部插件的会话事件不会落盘**——DSH 0.3.0-rc.4 的 `KNOWN_SESSION_EVENT_TYPES` 只包含仓库内类型；外部插件事件“by construction”在外，事件名注册面被拒绝，内部 `appendPluginRecord` 只供仓库内实验包使用。因此 `research-report/*` 事件在正常外部安装中不会进入会话日志；账本日志始终是权威的持久事实源。
 - **默认 HTTP provider 不限制私有目标**——官方 `dsh-base` 已挂载 `web-fetch-http`，其 HTTP provider 会访问 loopback、内网和云元数据地址；需要限制时必须另行部署网络隔离或 `tools/pre-execute` 策略，并覆盖 `evidence_add` / `research_report`。
 - **本地 execution host only**——四个文件型工具刻意不声明 `host`，远端 exec-host 目标会在 DSH 工具管线分发前被拒绝；service/命令路径若观察到远端会话选择，会报 `REMOTE_HOST_UNSUPPORTED`。插件不会把账本或报告写到远端机器。
 - **可选服务会改变能力面**——session 锚点需要 `ctx.sessionQuery`（否则需内联内容并人工回查）；`/research-report` 需要 `ctx.commands`；advisory 复核需要 `ctx.llm` + `ctx.jobs` 且能捕获会话/Agent 模型路由。缺失时要么 fail-closed，要么写显式 skipped advisory 文件。
@@ -331,14 +331,14 @@ profile patch 覆盖示例：
 
 | 维度 | 状态 |
 | --- | --- |
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.3`（最近核验 2026-12-17）；`engines.dsh`：`>=0.2.2-0 <0.4.0-0`；DSH peer 包范围见 `package.json`。 |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.4`（最近核验 2026-12-18）；`engines.dsh`：`>=0.2.2-0 <0.4.0-0`；DSH peer 包范围见 `package.json`。 |
 | Node | `^24.22.3 \|\| >=26.13.1`，仅 ESM（`"type": "module"`） |
 | 平台 | 任何 DSH 可运行处（host 工具 + 可选浏览器结果卡；网络经 `ctx.web`，可选 advisory 复核经 `ctx.llm`） |
 | 模型 | 文本模型完全支持；确定性核查是字节比对，不需要模型。可选 advisory 复核使用捕获的会话模型路由。 |
 
 Peer 依赖：`@deepseek-ai/cordis ^4.0.5-alpha.1 || ~4.2.0-alpha.3`、`@deepseek-ai/schemastery ^3.18.5-alpha.1 || ~3.20.0-alpha.3`，以及 `@deepseek-ai/dsh-session`、`@deepseek-ai/dsh-tools`、`@deepseek-ai/dsh-system-prompt`、`@deepseek-ai/dsh-web`、`@deepseek-ai/dsh-jobs` 和可选的 `@deepseek-ai/dsh-commands`（范围见 `package.json`）。可选兄弟（绝不强制）：`ctx.web` 抓取、`ctx.jobs` 后台 job、`ctx.commands` 的 `/research-report`、`ctx.sessionQuery` 会话锚点、`ctx.llm` advisory 复核、`ctx.dataQuality` 数据集引文交叉核对。
 
-版本历史说明：npm 之前跳过 `0.4.8`–`0.4.12`（GitHub 有对应 tag/release），这些版本不会补发。`0.5.0` 是承载 P0–P3 工作的功能版本；`0.5.2` 是当前版本。
+版本历史说明：npm 之前跳过 `0.4.8`–`0.4.12`（GitHub 有对应 tag/release），这些版本不会补发。`0.5.0` 是承载 P0–P3 工作的功能版本；`0.5.3` 是当前版本。
 
 ## 生态与质量
 
@@ -364,8 +364,8 @@ pnpm run check:lockfile
 pnpm pack
 ```
 
-- `typecheck` 经已安装的 0.3.0-rc.3 peer 解析 `@deepseek-ai/*`；`typecheck:ci` 关闭 `skipLibCheck` 并开启 `verbatimModuleSyntax` 对照已发布类型。两者都必须保持绿。
-- 测试使用 0.3.0-rc.3 peer 的真实 `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime`；只有网络后端是注册进真实 `ctx.web` 注册表的脚本化 provider。
+- `typecheck` 经已安装的 0.3.0-rc.4 peer 解析 `@deepseek-ai/*`；`typecheck:ci` 关闭 `skipLibCheck` 并开启 `verbatimModuleSyntax` 对照已发布类型。两者都必须保持绿。
+- 测试使用 0.3.0-rc.4 peer 的真实 `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime`；只有网络后端是注册进真实 `ctx.web` 注册表的脚本化 provider。
 - 发布：`node scripts/release.mjs <x.y.z>`（bump、盖 CHANGELOG、重跑门禁、提交 + 打 tag；绝不 push）。
 
 README 的 hero 已换成**真实工具结果截图** `docs/assets/dsh-research-report-tool-card-2026-12-13.png`：`research_report` 在仓内 `fixtures/market-size.md` 示例市场规模快照（虚构测试文档）上真实运行（本地执行 `tool.execute()` + `tool.output.render()`；输入与 provider 回答取自仓内测试夹具或内置资源，构造说明记在同目录 `capture.json`），其输出经 `make-session.mjs` 构造成宿主校验通过的 v4 会话 fixture，再由隔离 `DSH_HOME` 中的 DSH dsh-v0.3.0-rc.1 Web UI 渲染并用 Playwright 截图（2026-12-13；采集管线见 [`00-live/fleet-2026-12-13/assets/toolview-capture/README.md`](https://github.com/PerryLink/deepseek-community-hub/blob/main/00-live/fleet-2026-12-13/assets/toolview-capture/README.md)）。程序生成的旧 hero、流程图与演示图保留在 `docs/assets/` 供外链使用，均为示意图。

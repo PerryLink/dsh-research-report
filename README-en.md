@@ -6,13 +6,13 @@
 
 # dsh-research-report
 
-Current version `0.5.2`.
+Current version `0.5.3`.
 
 **Ship a report whose every claim anyone can re-check offline on their own machine — change one byte of any manifest-listed sealed file and the seal hash stops matching.**
 
 A verifiable research-report engine for DeepSeek Harness: claims bind to immutable evidence snapshots, numbers and quotes are checked byte-for-byte, and the result is sealed into a versioned report directory whose seal is the SHA-256 of, `manifest.json`.
 
-Last verified on DeepSeek Harness `dsh-v0.3.0-rc.3` (2026-12-17).
+Last verified on DeepSeek Harness `dsh-v0.3.0-rc.4` (2026-12-18).
 
 [Install](#three-step-setup) · [Configuration](#configuration) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
@@ -310,7 +310,7 @@ That is the byte-level design at work: the built-in check locates number and quo
 - **The seal is self-issued unless you distribute an external public key.** `sealHash` is only the SHA-256 of `manifest.json`: it shows the manifest and listed sealed files have not changed, not who sealed it or when. The optional Ed25519 `signature.json` binds the manifest bytes to a configured key, but it becomes a trust anchor only when the matching public key reaches the verifier through an independent channel. Third-party timestamps and transparency logs are out of scope; pass `--seal` and/or `--public-key` from an independently trusted channel if you need an external reference.
 - **Post-seal artifacts are outside the seal** — `verifier-note.md`, `signature.json`, and `advisory-review.json` are written or appended after sealing. The manifest file list requires every sealed file and rejects unregistered files, except these known post-seal artifacts. Advisory findings are model opinion only; they never change a verdict, the manifest, or `ok`.
 - **Zero-claim reports verify vacuously.** The verifier re-checks only the claims present; a sealed report with no claims reports `claimsChecked: 0` and can still return `ok: true` when the hashes and sections match. Treat `claimsChecked: 0` as “nothing was checked”, not as positive assurance; without an independently trusted expected seal, a self-consistent rewrite is not detectable.
-- **Out-of-tree session events never reach the host log** — DSH 0.3.0-rc.3's `KNOWN_SESSION_EVENT_TYPES` contains only in-repository types; downstream plugin events are outside it by construction, event-name registration was rejected, and the internal `appendPluginRecord` is restricted to in-repository experimental packages. The `research-report/*` events therefore do not persist in a normal external installation; the ledger journals are always the durable source of truth.
+- **Out-of-tree session events never reach the host log** — DSH 0.3.0-rc.4's `KNOWN_SESSION_EVENT_TYPES` contains only in-repository types; downstream plugin events are outside it by construction, event-name registration was rejected, and the internal `appendPluginRecord` is restricted to in-repository experimental packages. The `research-report/*` events therefore do not persist in a normal external installation; the ledger journals are always the durable source of truth.
 - **The default HTTP provider does not restrict private targets** — the shipped `dsh-base` mounts `web-fetch-http`, whose HTTP provider reaches loopback, private-network, and cloud-metadata addresses; restricting it requires network confinement or a `tools/pre-execute` policy covering `evidence_add` and `research_report`.
 - **Local-only execution host** — the four file-backed tools intentionally omit `host`, so a remote exec-host target is rejected by the DSH tool pipeline before dispatch; a service/command call that observes a remote session selection fails with `REMOTE_HOST_UNSUPPORTED`. The plugin does not write ledgers or reports on a remote machine.
 - **Optional services change the surface** — session anchors require `ctx.sessionQuery` (otherwise inline content + manual review); `/research-report` requires `ctx.commands`; advisory review requires `ctx.llm` plus `ctx.jobs` and a captured session/agent model route. Absent services fail closed or produce an explicit skipped advisory file.
@@ -331,14 +331,14 @@ This plugin does not contend structurally for another plugin's resources:
 
 | Surface | Status |
 | --- | --- |
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.3` (verified 2026-12-17); `engines.dsh`: `>=0.2.2-0 <0.4.0-0`; DSH peer package ranges are in `package.json`. |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.4` (verified 2026-12-18); `engines.dsh`: `>=0.2.2-0 <0.4.0-0`; DSH peer package ranges are in `package.json`. |
 | Node | `^24.22.3 \|\| >=26.13.1`, ESM only (`"type": "module"`) |
 | Platforms | Anywhere DSH runs (host tools + optional browser result card; network is reached through `ctx.web`, and optional advisory review through `ctx.llm`) |
 | Model | Text models fully supported; deterministic verification is byte comparison and needs no model. Optional advisory review uses the captured session model route. |
 
 Peer dependencies: `@deepseek-ai/cordis ^4.0.5-alpha.1 || ~4.2.0-alpha.3`, `@deepseek-ai/schemastery ^3.18.5-alpha.1 || ~3.20.0-alpha.3`, plus `@deepseek-ai/dsh-session`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-system-prompt`, `@deepseek-ai/dsh-web`, `@deepseek-ai/dsh-jobs`, and the optional `@deepseek-ai/dsh-commands` (ranges in `package.json`). Optional siblings (never required): `ctx.web` for capture, `ctx.jobs` for background jobs, `ctx.commands` for `/research-report`, `ctx.sessionQuery` for session anchors, `ctx.llm` for advisory review, `ctx.dataQuality` for dataset citation cross-checks.
 
-Release history note: npm skipped `0.4.8`–`0.4.12` while GitHub tags/releases existed; those versions are not retroactively published. `0.5.0` was the P0–P3 feature release; `0.5.2` is the current release.
+Release history note: npm skipped `0.4.8`–`0.4.12` while GitHub tags/releases existed; those versions are not retroactively published. `0.5.0` was the P0–P3 feature release; `0.5.3` is the current release.
 
 ## Ecosystem & quality
 
@@ -364,8 +364,8 @@ pnpm run check:lockfile
 pnpm pack
 ```
 
-- `typecheck` resolves `@deepseek-ai/*` through the installed 0.3.0-rc.3 peers; `typecheck:ci` clears `skipLibCheck` and enables `verbatimModuleSyntax` against the published types. Both must stay green.
-- Tests use the real `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` from the 0.3.0-rc.3 peers; only network backends are scripted providers registered through the real `ctx.web` registries.
+- `typecheck` resolves `@deepseek-ai/*` through the installed 0.3.0-rc.4 peers; `typecheck:ci` clears `skipLibCheck` and enables `verbatimModuleSyntax` against the published types. Both must stay green.
+- Tests use the real `Context`/`Session`/`ToolRuntime`/`LocalJobRegistry`/`WebRuntime` from the 0.3.0-rc.4 peers; only network backends are scripted providers registered through the real `ctx.web` registries.
 - Release: `node scripts/release.mjs <x.y.z>` (bumps, stamps CHANGELOG, re-runs the gate, commits + tags; never pushes).
 
 The README hero is now a **real tool-result-card screenshot**, `docs/assets/dsh-research-report-tool-card-2026-12-13.png`: `research_report` was run for real on the repo's committed fixture `fixtures/market-size.md` (the fictional test snapshot) (locally executing `tool.execute()` + `tool.output.render()`; inputs and provider answers come from the repo's test fixtures or bundled resources, and the input construction is recorded in the neighbouring `capture.json`); its output was turned by `make-session.mjs` into a host-validated v4 session fixture, rendered by the DSH dsh-v0.3.0-rc.1 Web UI in an isolated `DSH_HOME`, and captured with Playwright (2026-12-13; capture pipeline: [`00-live/fleet-2026-12-13/assets/toolview-capture/README.md`](https://github.com/PerryLink/deepseek-community-hub/blob/main/00-live/fleet-2026-12-13/assets/toolview-capture/README.md)). The generated older hero, flow and demo images stay in `docs/assets/` for external links and remain illustrative mockups.
