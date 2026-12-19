@@ -297,6 +297,7 @@ dsh-research-verify --report <dir> [--seal <sha256>] [--ledger <dir>] [--public-
 
 - **manifest में घोषित अनुमतियाँ**: `fs:workspace-write`, `network:ctx-web-only`, `network:ctx-llm`, `session:read`, `session:write`, `native-code:none` (देखें `package.json` का `dshWorkshop` ब्लॉक)।
 - **सत्र ईवेंट**: प्लगइन `research-report/evidence`, `research-report/verify` और `research-report/seal` घोषित करता है, पर DSH persistence केवल रिपॉज़िटरी में जनित ईवेंट सेट जानता है और बाहरी ईवेंट-नाम पंजीकरण सतह नहीं देता। लेजर जर्नल ही एकमात्र प्रामाणिक टिकाऊ रिकॉर्ड हैं (देखें ज्ञात सीमाएँ)।
+- **टेलीमेट्री**: कोई नहीं। यह प्लगइन कोई एनालिटिक्स नहीं जोड़ता, इसका कोई होस्टेड खाता नहीं है, और यह PerryLink को कोई डेटा नहीं भेजता (देखें [PRIVACY.md](PRIVACY.md))।
 
 ## ज्ञात सीमाएँ
 

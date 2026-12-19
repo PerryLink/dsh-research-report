@@ -298,6 +298,7 @@ Es el diseño a nivel de byte: la comprobación integrada localiza literales num
 
 - **Permisos declarados en el manifiesto**: `fs:workspace-write`, `network:ctx-web-only`, `network:ctx-llm`, `session:read`, `session:write`, `native-code:none` (ver el bloque `dshWorkshop` de `package.json`).
 - **Eventos de sesión**: el plugin declara `research-report/evidence`, `research-report/verify` y `research-report/seal`, pero la persistencia de DSH solo conoce su conjunto de eventos generado en el repositorio y no ofrece registro de nombres de eventos externos. Los diarios del libro son el único registro durable autoritativo (ver Limitaciones conocidas).
+- **Telemetría**: ninguna. El plugin no añade analítica, no tiene cuenta alojada y no envía datos a PerryLink (véase [PRIVACY.md](PRIVACY.md)).
 
 ## Limitaciones conocidas
 

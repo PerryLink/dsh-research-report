@@ -302,6 +302,7 @@ profile patch 覆盖示例：
 
 - **manifest 声明的权限**：`fs:workspace-write`、`network:ctx-web-only`、`network:ctx-llm`、`session:read`、`session:write`、`native-code:none`（见 `package.json` 的 `dshWorkshop` 段）。
 - **会话事件**：插件声明的 `research-report/evidence`、`research-report/verify`、`research-report/seal` 类型不会被 DSH 外部插件持久化层认识；DSH 0.3 的已知事件集合只包含仓库内类型，事件名注册面也已关闭。账本日志是唯一权威的持久事实源（见「已知限制」）。
+- **遥测**：无。本插件不含分析统计、没有托管账户，也不向 PerryLink 发送任何数据（见 [PRIVACY.md](PRIVACY.md)）。
 
 ## 已知限制
 

@@ -302,6 +302,7 @@ That is the byte-level design at work: the built-in check locates number and quo
 
 - **Permissions declared in the manifest**: `fs:workspace-write`, `network:ctx-web-only`, `network:ctx-llm`, `session:read`, `session:write`, `native-code:none` (see the `dshWorkshop` block in `package.json`).
 - **Session events**: the plugin declares `research-report/evidence`, `research-report/verify`, and `research-report/seal`, but DSH persistence only knows its repository-generated event set and has no external event-name registration surface. The ledger journals are the sole authoritative durable record (see Known limitations).
+- **Telemetry**: none. This plugin adds no analytics, has no hosted account, and sends no data to PerryLink (see [PRIVACY.md](PRIVACY.md)).
 
 ## Known limitations
 

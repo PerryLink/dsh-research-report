@@ -297,6 +297,7 @@ O `dsh-research-report` consome apenas seams públicos: `ctx.tools`, `ctx.system
 
 - **Permissões declaradas no manifesto**: `fs:workspace-write`, `network:ctx-web-only`, `network:ctx-llm`, `session:read`, `session:write`, `native-code:none` (ver o bloco `dshWorkshop` em `package.json`).
 - **Eventos de sessão**: o plugin declara `research-report/evidence`, `research-report/verify` e `research-report/seal`, mas a persistência do DSH só conhece seu conjunto de eventos gerado no repositório e não oferece registro de nomes de eventos externos. Os diários do ledger são o único registro durável autoritativo (ver Limitações conhecidas).
+- **Telemetria**: nenhuma. O plugin não adiciona análises, não tem conta hospedada e não envia dados à PerryLink (veja [PRIVACY.md](PRIVACY.md)).
 
 ## Limitações conhecidas
 
