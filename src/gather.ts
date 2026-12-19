@@ -9,6 +9,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import type { WebRuntime } from '@deepseek-ai/dsh-web'
+import { ssrfViolationForUrl } from './ssrf.ts'
 
 /** Capture failure codes surfaced to the tools layer. */
 export type CaptureErrorCode =
@@ -19,6 +20,7 @@ export type CaptureErrorCode =
   | 'ORIGIN_UNREADABLE'
   | 'ORIGIN_OUTSIDE_WORKSPACE'
   | 'EVIDENCE_TOO_LARGE'
+  | 'SSRF_BLOCKED'
 
 /** A loud capture failure with a machine-routable code (also in the message). */
 export class CaptureError extends Error {
@@ -111,6 +113,10 @@ export function toWorkspaceRelative(workspaceRoot: string, absolute: string): st
  * @returns the snapshot (throws {@link CaptureError} on every failure).
  */
 export async function captureFromWeb(deps: CaptureDeps, url: string, signal?: AbortSignal): Promise<CapturedSnapshot> {
+  const preViolation = ssrfViolationForUrl(url)
+  if (preViolation !== undefined) {
+    throw new CaptureError('SSRF_BLOCKED', `refused to fetch ${url}: ${preViolation}`)
+  }
   if (deps.web === undefined) {
     throw new CaptureError(
       'WEB_UNAVAILABLE',
@@ -128,6 +134,10 @@ export async function captureFromWeb(deps: CaptureDeps, url: string, signal?: Ab
     }
     const message = error instanceof Error ? error.message : String(error)
     throw new CaptureError('FETCH_FAILED', `fetch of ${url} failed: ${message}`)
+  }
+  const postViolation = ssrfViolationForUrl(result.url)
+  if (postViolation !== undefined) {
+    throw new CaptureError('SSRF_BLOCKED', `refused redirected target ${result.url}: ${postViolation}`)
   }
   if (result.statusCode < 200 || result.statusCode >= 300) {
     throw new CaptureError('FETCH_STATUS', `fetch of ${url} returned HTTP ${result.statusCode}; no snapshot captured`)

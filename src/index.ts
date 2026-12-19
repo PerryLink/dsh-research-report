@@ -124,6 +124,10 @@ export { renderMachineCheckMarkdown, verifySealedReport, SARIF_SCHEMA, VERIFIER_
 export type { AdvisoryReport, SealedVerificationClaim, SealedVerificationDeps, SealedVerificationResult, SignatureReport, VerificationReport } from './verify-sealed.ts'
 export { LocalResearchReportService, ResearchReportError, SealBlockedError } from './provider-local.ts'
 export type { SealedReportScan, SealedReportSummary } from './provider-local.ts'
+export { checkSsrfWithDns, isBlockedIpAddress, ssrfViolationForUrl } from './ssrf.ts'
+export type { DnsLookupFn } from './ssrf.ts'
+export { parseCsvTable, verifyCsvCellAnchor } from './csv-anchor.ts'
+export type { CsvCellAnchor, CsvCellVerification } from './csv-anchor.ts'
 
 /** The short prompt section: one role statement plus the workflow. */
 const PROMPT_SECTION = [
