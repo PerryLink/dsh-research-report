@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-19
+
 - Docs: add the 3–5 minute reproducible demo (`docs/DEMO.md`, `docs/demo/run-demo.mjs`) and explicit no-telemetry statements to all five READMEs.
 
 ## [0.5.3] - 2026-12-18
