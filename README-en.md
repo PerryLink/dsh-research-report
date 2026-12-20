@@ -6,7 +6,7 @@
 
 # dsh-research-report
 
-Current version `0.5.4`.
+Current version `0.5.5`.
 
 **Ship a report whose every claim anyone can re-check offline on their own machine — change one byte of any manifest-listed sealed file and the seal hash stops matching.**
 
@@ -339,7 +339,7 @@ This plugin does not contend structurally for another plugin's resources:
 
 Peer dependencies: `@deepseek-ai/cordis ^4.0.5-alpha.1 || ~4.2.0-alpha.3`, `@deepseek-ai/schemastery ^3.18.5-alpha.1 || ~3.20.0-alpha.3`, plus `@deepseek-ai/dsh-session`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-system-prompt`, `@deepseek-ai/dsh-web`, `@deepseek-ai/dsh-jobs`, and the optional `@deepseek-ai/dsh-commands` (ranges in `package.json`). Optional siblings (never required): `ctx.web` for capture, `ctx.jobs` for background jobs, `ctx.commands` for `/research-report`, `ctx.sessionQuery` for session anchors, `ctx.llm` for advisory review, `ctx.dataQuality` for dataset citation cross-checks.
 
-Release history note: npm skipped `0.4.8`–`0.4.12` while GitHub tags/releases existed; those versions are not retroactively published. `0.5.0` was the P0–P3 feature release; `0.5.4` is the current release.
+Release history note: npm skipped `0.4.8`–`0.4.12` while GitHub tags/releases existed; those versions are not retroactively published. `0.5.0` was the P0–P3 feature release; `0.5.5` is the current release.
 
 ## Ecosystem & quality
 
