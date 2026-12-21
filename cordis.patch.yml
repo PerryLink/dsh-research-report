@@ -6,7 +6,7 @@
 # calling session's workspace root; an optional external signing key is read
 # only when signing is configured. It defaults to enabled.
 - insert:
-    - id: dsh-research-report
+    - id: perrylink-research-report
       name: dsh-research-report
       config:
         # Master switch. On by default; `false` mounts nothing at all.
