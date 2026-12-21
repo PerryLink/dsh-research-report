@@ -1,6 +1,6 @@
 {
   "name": "dsh-research-report",
-  "description": "Verifiable research-report engine for DeepSeek Harness: content-addressed evidence ledger, tamper-evident sealed reports with per-claim verdicts, Ed25519 signatures, advisory review, and Web cards. Reuses ctx.web / ctx.jobs — no deep-research loop.",
+  "description": "Verifiable research-report engine for DeepSeek Harness: content-addressed evidence ledger, tamper-evident sealed reports with per-claim verdicts, Ed25519 signatures, advisory review, and Web cards built on ctx.web and ctx.jobs.",
   "author": "dsh-research-report contributors",
   "repository": {
     "type": "git",
@@ -14,6 +14,7 @@
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/types/index.d.ts",
+  "icon": "./icon.svg",
   "bin": {
     "dsh-research-verify": "./lib/cli.js"
   },
@@ -38,8 +39,10 @@
     "README-es.md",
     "README-pt.md",
     "README-hi.md",
+    "docs/*.md",
     "docs/assets/*",
     "LICENSE",
+    "PRIVACY.md",
     "locale/*.json",
     "icon.svg"
   ],
