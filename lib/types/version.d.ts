@@ -3,5 +3,5 @@
  * @module dsh-research-report/version
  */
 /** The published package version. */
-export declare const VERSION = "0.5.5";
+export declare const VERSION = "0.5.6";
 //# sourceMappingURL=version.d.ts.map

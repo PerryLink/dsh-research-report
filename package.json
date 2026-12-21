@@ -14,7 +14,7 @@
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/types/index.d.ts",
-  "icon": "./icon.svg",
+  "icon": "icon.svg",
   "bin": {
     "dsh-research-verify": "./lib/cli.js"
   },
@@ -208,6 +208,5 @@
     "url": "https://github.com/sponsors/PerryLink"
   },
   "pnpm": {},
-  "version": "0.5.5",
-  "icon": "icon.svg"
+  "version": "0.5.6"
 }

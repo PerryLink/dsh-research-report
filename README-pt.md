@@ -6,7 +6,7 @@
 
 # dsh-research-report
 
-Versão atual `0.5.5`.
+Versão atual `0.5.6`.
 
 **Entregue um relatório cujas conclusões qualquer pessoa pode reverificar offline na própria máquina: mude um byte de qualquer arquivo selado listado no manifesto e o hash do selo deixa de bater.**
 
@@ -334,7 +334,7 @@ Este plugin não disputa estruturalmente recursos de outro plugin:
 
 Dependências peer: `@deepseek-ai/cordis ^4.0.5-alpha.1 || ~4.2.0-alpha.3`, `@deepseek-ai/schemastery ^3.18.5-alpha.1 || ~3.20.0-alpha.3`, e `@deepseek-ai/dsh-session`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-system-prompt`, `@deepseek-ai/dsh-web`, `@deepseek-ai/dsh-jobs` e o opcional `@deepseek-ai/dsh-commands` (faixas em `package.json`). Irmãos opcionais (nunca obrigatórios): `ctx.web` para captura, `ctx.jobs` para jobs, `ctx.commands` para `/research-report`, `ctx.sessionQuery` para âncoras, `ctx.llm` para advisory, `ctx.dataQuality` para cruzamento de citações.
 
-Nota de histórico de versões: o npm pulou `0.4.8`–`0.4.12` enquanto tags/releases existiam no GitHub; essas versões não são republicadas retroativamente. `0.5.0` foi a versão de recursos P0–P3; `0.5.5` é a versão atual.
+Nota de histórico de versões: o npm pulou `0.4.8`–`0.4.12` enquanto tags/releases existiam no GitHub; essas versões não são republicadas retroativamente. `0.5.0` foi a versão de recursos P0–P3; `0.5.6` é a versão atual.
 
 ## Ecossistema e qualidade
 
