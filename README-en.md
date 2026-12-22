@@ -209,7 +209,7 @@ Byte-level checking intentionally verifies literal figures and quoted substrings
 | Platform | Cross-platform (host tools + optional Web card + standalone `dsh-research-verify` CLI) |
 | Model | Deterministic verification requires no model; optional advisory review uses the captured session route |
 
-Release note: npm previously skipped `0.4.8`–`0.4.12`; `0.5.6` is the current release.
+Release note: npm previously skipped `0.4.8`–`0.4.12`; `0.5.7` is the current release.
 
 ## Development & ecosystem
 

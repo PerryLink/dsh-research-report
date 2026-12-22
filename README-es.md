@@ -209,7 +209,7 @@ La comprobación byte a byte verifica intencionalmente cifras literales y subcad
 | Plataforma | Multiplataforma (herramientas del host + tarjeta Web opcional + CLI independiente `dsh-research-verify`) |
 | Modelo | La verificación determinista no requiere modelo; la revisión consultiva opcional usa la ruta de sesión capturada |
 
-Nota de versión: npm omitió anteriormente `0.4.8`–`0.4.12`; `0.5.6` es la versión actual.
+Nota de versión: npm omitió anteriormente `0.4.8`–`0.4.12`; `0.5.7` es la versión actual.
 
 ## Desarrollo y ecosistema
 

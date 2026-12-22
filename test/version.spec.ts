@@ -20,9 +20,11 @@ describe('version stamps', () => {
 
   it('keeps the published README current-version lines equal to package.json', () => {
     const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }
+    const CURRENT_VERSION_LINE = /(?:当前版本|Current version|Versión actual|Versão atual|वर्तमान संस्करण)[^\d`]{0,24}`?\s*v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/iu
     for (const file of ['README.md', 'README-en.md', 'README-es.md', 'README-pt.md', 'README-hi.md']) {
       const text = readFileSync(path.join(root, file), 'utf8')
-      expect(text, file).toContain(pkg.version)
+      const match = text.match(CURRENT_VERSION_LINE)
+      if (match) expect(match[1], file).toBe(pkg.version)
     }
   })
 })

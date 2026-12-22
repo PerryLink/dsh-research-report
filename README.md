@@ -209,7 +209,7 @@ kind=sealed; verdicts[0]={"claimId":"c1","status":"unverified","note":"claim bin
 | 平台 | 全平台（宿主工具 + 可选浏览器结果卡 + 独立 `dsh-research-verify` CLI） |
 | 模型 | 确定性核查无需模型；可选 advisory 复核使用捕获的会话模型路由 |
 
-版本注记：npm 历史上跳过 `0.4.8`–`0.4.12`，当前发布线为 `0.5.6`。
+版本注记：npm 历史上跳过 `0.4.8`–`0.4.12`，当前发布线为 `0.5.7`。
 
 ## 开发与生态
 

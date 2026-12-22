@@ -209,7 +209,7 @@ A checagem byte a byte verifica intencionalmente números literais e trechos cit
 | Plataforma | Multiplataforma (ferramentas do host + cartão Web opcional + CLI independente `dsh-research-verify`) |
 | Modelo | A verificação determinística não requer modelo; a revisão consultiva opcional usa a rota da sessão capturada |
 
-Nota de versão: o npm pulou anteriormente `0.4.8`–`0.4.12`; `0.5.6` é a versão atual.
+Nota de versão: o npm pulou anteriormente `0.4.8`–`0.4.12`; `0.5.7` é a versão atual.
 
 ## Desenvolvimento e ecossistema
 
