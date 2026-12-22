@@ -14,6 +14,10 @@
 > 兼容性：DSH `>=0.2.2-0 <0.4.0-0` · Node `^24.22.3 || >=26.13.1` · 协议 `Apache-2.0` · 最近核验 `dsh-v0.3.0-rc.4`（2026-12-18）
 <!-- /automd:compat -->
 
+<!-- automd:npm-downloads -->
+> npm 累计下载量：**28,227**（2026-08-19 至 2026-12-21，[官方 API 核验](https://api.npmjs.org/downloads/point/2026-08-19:2026-12-21/dsh-research-report)；npm 官方口径，含 CI/镜像/爬虫）
+<!-- /automd:npm-downloads -->
+
 [简体中文](README.md) · [English](README-en.md)
 
 ```sh
