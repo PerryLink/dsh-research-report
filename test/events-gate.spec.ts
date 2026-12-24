@@ -39,11 +39,12 @@ describe('adaptive audit gate (regression lock)', () => {
     // 0.2.3-alpha.4 peer. The 0.2.2 → 0.2.3 bump moved this number 63 → 65: the
     // alpha.4 line adds `action-cards/decision` and `workspace-root/change`.
     // Measured on this machine:
-    // 0.2.2-rc.1 = 62, 0.2.2-rc.3 = 63, 0.2.2-rc.4 = 63, 0.2.3-alpha.4 = 65.
+    // 0.2.2-rc.1 = 62, 0.2.2-rc.3 = 63, 0.2.2-rc.4 = 63, 0.2.3-alpha.4 = 65,
+    // 0.4.0-alpha.1 = 66.
     // A red here is the wanted signal: the upstream vocabulary moved, so
     // re-snapshot the set and re-check the assertions below before touching
     // this number.
-    expect(KNOWN_SESSION_EVENT_TYPES.size).toBe(65)
+    expect(KNOWN_SESSION_EVENT_TYPES.size).toBe(66)
   })
 
   it('names the 0.2.2 addition instead of trusting the count alone', () => {

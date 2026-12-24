@@ -11,7 +11,7 @@
 面向 DeepSeek Harness 的可核查研究报告引擎：每条 claim 绑定内容寻址的不可变证据快照，数字与引文按字节核对，最终封存为自包含的版本化报告目录，封印即 `manifest.json` 的 SHA-256。
 
 <!-- automd:compat -->
-> 兼容性：DSH `>=0.2.2-0 <0.4.0-0` · Node `^24.22.3 || >=26.13.1` · 协议 `Apache-2.0` · 最近核验 `dsh-v0.3.0-rc.4`（2026-12-18）
+> 兼容性：DSH `>=0.4.0-alpha.1 <0.5.0-0` · Node `^24.22.3 || >=26.13.1` · 协议 `Apache-2.0` · 最近核验 `dsh-v0.4.0-alpha.1`（2026-12-24）
 <!-- /automd:compat -->
 
 <!-- automd:npm-downloads -->
@@ -181,7 +181,7 @@ kind=sealed; verdicts[0]={"claimId":"c1","status":"unverified","note":"claim bin
 ## 权限与数据
 
 - **声明权限**：`fs:workspace-write`、`network:ctx-web-only`、`network:ctx-llm`、`session:read`、`session:write`、`native-code:none`。
-- **权威存储**：在 DSH `0.3.0-rc.4` 中外部插件会话事件不落盘，账本 JSONL 日志始终是唯一权威的持久事实源。
+- **权威存储**：在 DSH `0.4.0-alpha.1` 中外部插件会话事件不落盘，账本 JSONL 日志始终是唯一权威的持久事实源。
 - **遥测**：无。不收集统计信息，也不向 PerryLink 发送任何数据，详见 [PRIVACY.md](PRIVACY.md)。
 
 ## 已知限制
@@ -204,12 +204,12 @@ kind=sealed; verdicts[0]={"claimId":"c1","status":"unverified","note":"claim bin
 
 | 维度 | 状态 |
 |---|---|
-| Harness | DeepSeek Harness `>=0.2.2-0 <0.4.0-0`（最近核验 `dsh-v0.3.0-rc.4`，2026-12-18） |
+| Harness | DeepSeek Harness `>=0.4.0-alpha.1 <0.5.0-0`（最近核验 `dsh-v0.4.0-alpha.1`，2026-12-24） |
 | Node | `^24.22.3 \|\| >=26.13.1`（ESM） |
 | 平台 | 全平台（宿主工具 + 可选浏览器结果卡 + 独立 `dsh-research-verify` CLI） |
 | 模型 | 确定性核查无需模型；可选 advisory 复核使用捕获的会话模型路由 |
 
-版本注记：npm 历史上跳过 `0.4.8`–`0.4.12`，当前发布线为 `0.5.7`。
+版本注记：npm 历史上跳过 `0.4.8`–`0.4.12`，当前发布线为 `0.5.8`。
 
 ## 开发与生态
 
