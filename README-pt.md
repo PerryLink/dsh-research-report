@@ -11,7 +11,7 @@
 Um motor de relatórios de pesquisa verificáveis para DeepSeek Harness: vincula cada afirmação a instantâneos imutáveis de evidência endereçados por conteúdo, verifica números e citações byte a byte e sela o resultado em um diretório de relatório versionado e autocontido, selado pelo SHA-256 de `manifest.json`.
 
 <!-- automd:compat -->
-> Compatibilidade: DSH `>=0.2.2-0 <0.4.0-0` · Node `^24.22.3 || >=26.13.1` · Licença `Apache-2.0` · Última verificação `dsh-v0.3.0-rc.4` (2026-12-18)
+> Compatibilidade: DSH `>=0.2.2-0 <0.5.0-0` · Node `^24.22.3 || >=26.13.1` · Licença `Apache-2.0` · Última verificação `dsh-v0.3.0-rc.4` (2026-12-18)
 <!-- /automd:compat -->
 
 <!-- automd:npm-downloads -->
@@ -204,7 +204,7 @@ A checagem byte a byte verifica intencionalmente números literais e trechos cit
 
 | Dimensão | Status |
 |---|---|
-| Harness | DeepSeek Harness `>=0.2.2-0 <0.4.0-0` (última verificação `dsh-v0.3.0-rc.4`, 2026-12-18) |
+| Harness | DeepSeek Harness `>=0.2.2-0 <0.5.0-0` (última verificação `dsh-v0.3.0-rc.4`, 2026-12-18) |
 | Node | `^24.22.3 \|\| >=26.13.1` (ESM) |
 | Plataforma | Multiplataforma (ferramentas do host + cartão Web opcional + CLI independente `dsh-research-verify`) |
 | Modelo | A verificação determinística não requer modelo; a revisão consultiva opcional usa a rota da sessão capturada |

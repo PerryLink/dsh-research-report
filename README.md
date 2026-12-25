@@ -11,7 +11,7 @@
 面向 DeepSeek Harness 的可核查研究报告引擎：每条 claim 绑定内容寻址的不可变证据快照，数字与引文按字节核对，最终封存为自包含的版本化报告目录，封印即 `manifest.json` 的 SHA-256。
 
 <!-- automd:compat -->
-> 兼容性：DSH `>=0.2.2-0 <0.4.0-0` · Node `^24.22.3 || >=26.13.1` · 协议 `Apache-2.0` · 最近核验 `dsh-v0.3.0-rc.4`（2026-12-18）
+> 兼容性：DSH `>=0.2.2-0 <0.5.0-0` · Node `^24.22.3 || >=26.13.1` · 协议 `Apache-2.0` · 最近核验 `dsh-v0.3.0-rc.4`（2026-12-18）
 <!-- /automd:compat -->
 
 <!-- automd:npm-downloads -->
@@ -204,7 +204,7 @@ kind=sealed; verdicts[0]={"claimId":"c1","status":"unverified","note":"claim bin
 
 | 维度 | 状态 |
 |---|---|
-| Harness | DeepSeek Harness `>=0.2.2-0 <0.4.0-0`（最近核验 `dsh-v0.3.0-rc.4`，2026-12-18） |
+| Harness | DeepSeek Harness `>=0.2.2-0 <0.5.0-0`（最近核验 `dsh-v0.3.0-rc.4`，2026-12-18） |
 | Node | `^24.22.3 \|\| >=26.13.1`（ESM） |
 | 平台 | 全平台（宿主工具 + 可选浏览器结果卡 + 独立 `dsh-research-verify` CLI） |
 | 模型 | 确定性核查无需模型；可选 advisory 复核使用捕获的会话模型路由 |

@@ -11,7 +11,7 @@
 A verifiable research-report engine for DeepSeek Harness: binds each claim to content-addressed immutable evidence snapshots, checks figures and quotes byte-for-byte, and seals the result into a self-contained versioned report directory sealed by the SHA-256 of `manifest.json`.
 
 <!-- automd:compat -->
-> Compatibility: DSH `>=0.2.2-0 <0.4.0-0` · Node `^24.22.3 || >=26.13.1` · License `Apache-2.0` · Last verified `dsh-v0.3.0-rc.4` (2026-12-18)
+> Compatibility: DSH `>=0.2.2-0 <0.5.0-0` · Node `^24.22.3 || >=26.13.1` · License `Apache-2.0` · Last verified `dsh-v0.3.0-rc.4` (2026-12-18)
 <!-- /automd:compat -->
 
 <!-- automd:npm-downloads -->
@@ -204,7 +204,7 @@ Byte-level checking intentionally verifies literal figures and quoted substrings
 
 | Dimension | Status |
 |---|---|
-| Harness | DeepSeek Harness `>=0.2.2-0 <0.4.0-0` (last verified `dsh-v0.3.0-rc.4`, 2026-12-18) |
+| Harness | DeepSeek Harness `>=0.2.2-0 <0.5.0-0` (last verified `dsh-v0.3.0-rc.4`, 2026-12-18) |
 | Node | `^24.22.3 \|\| >=26.13.1` (ESM) |
 | Platform | Cross-platform (host tools + optional Web card + standalone `dsh-research-verify` CLI) |
 | Model | Deterministic verification requires no model; optional advisory review uses the captured session route |
