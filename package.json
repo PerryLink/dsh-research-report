@@ -178,7 +178,7 @@
     "@deepseek-ai/schemastery": "3.20.2-alpha.3",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "^3.2.0",
-    "oxlint": "0.18.1",
+    "oxlint": "1.99.0",
     "tsdown": "^0.23.1",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0"
