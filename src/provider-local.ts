@@ -1481,6 +1481,22 @@ export class LocalResearchReportService extends ResearchReportService {
     if (signatureText !== undefined) {
       await writeFile(path.join(reportDir, 'signature.json'), signatureText, 'utf8')
     }
+    try {
+      ;(this.ctx as unknown as { emit?: (event: string, payload: unknown) => void }).emit?.(
+        'research-report/after-seal',
+        {
+          topic: request.topic,
+          reportDir,
+          sealHash,
+          reportPath: path.join(reportDir, 'report.md'),
+          manifestPath: path.join(reportDir, 'manifest.json'),
+          signed: signatureText !== undefined,
+          evidenceCount: evidenceHashes.length,
+        },
+      )
+    } catch {
+      // Seal is already durable; listener errors must never break report assembly.
+    }
 
     // Read-only verifier: the deterministic machine check always runs and is
     // written first; the optional job re-runs that same deterministic check.

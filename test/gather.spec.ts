@@ -224,7 +224,14 @@ describe('workspace path guard', () => {
       mkdirSync(workspace)
       const outside = join(base, 'outside.txt')
       writeFileSync(outside, 'outside')
-      symlinkSync(outside, join(workspace, 'link.txt'))
+      try {
+        symlinkSync(outside, join(workspace, 'link.txt'))
+      } catch (error) {
+        if (process.platform === 'win32' && (error as NodeJS.ErrnoException)?.code === 'EPERM') {
+          return
+        }
+        throw error
+      }
       expect(() => resolveWorkspacePath(workspace, 'link.txt')).toThrow(CaptureError)
     } finally {
       rmSync(base, { recursive: true, force: true })
