@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.5.9] - 2026-12-26
+
+- feat(seal): emit research-report/after-seal event with manifest sealHash after durable write
+
 ## [0.5.8] - 2026-12-24
 
 - Compatibility: align with DeepSeek Harness 0.4.0-alpha.1 (`dsh-v0.4.0-alpha.1`); refresh devDependencies/toolchain pins, append-only peer/engines clauses, and the five-language README verification stamps.
