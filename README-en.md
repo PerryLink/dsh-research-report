@@ -45,8 +45,6 @@ Given a topic and sources, `dsh-research-report` binds every claim to immutable 
    ```sh
    # npm channel (recommended)
    dsh plugin --profile web add dsh-research-report
-   # 1024 store channel: npm i -g dsh1024, then
-   dsh1024 plugin --profile web add dsh-research-report
    # git channel (latest main)
    dsh plugin --profile web add github:PerryLink/dsh-research-report
    ```
@@ -65,7 +63,10 @@ Given a topic and sources, `dsh-research-report` binds every claim to immutable 
 3. **Verify and uninstall**:
 
    ```sh
+   # macOS / Linux
    dsh --profile web --dump-config | grep dsh-research-report
+   # Windows PowerShell
+   dsh --profile web --dump-config | Select-String dsh-research-report
    # Offline seal verification:
    dsh-research-verify --report research-reports/<topic>/<YYYYMMDD-HHmmss>
    # Uninstall: dsh plugin --profile web remove dsh-research-report

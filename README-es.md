@@ -45,8 +45,6 @@ Dado un tema y sus fuentes, `dsh-research-report` vincula cada afirmación a ins
    ```sh
    # Canal npm (recomendado)
    dsh plugin --profile web add dsh-research-report
-   # Canal de tienda 1024: npm i -g dsh1024, luego
-   dsh1024 plugin --profile web add dsh-research-report
    # Canal git (última rama main)
    dsh plugin --profile web add github:PerryLink/dsh-research-report
    ```
@@ -66,6 +64,8 @@ Dado un tema y sus fuentes, `dsh-research-report` vincula cada afirmación a ins
 
    ```sh
    dsh --profile web --dump-config | grep dsh-research-report
+   # Windows PowerShell
+   dsh --profile web --dump-config | Select-String dsh-research-report
    # Verificación de sello sin conexión:
    dsh-research-verify --report research-reports/<topic>/<YYYYMMDD-HHmmss>
    # Desinstalación: dsh plugin --profile web remove dsh-research-report

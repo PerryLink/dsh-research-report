@@ -45,8 +45,6 @@ dsh plugin --profile web add dsh-research-report
    ```sh
    # npm 渠道（推荐）
    dsh plugin --profile web add dsh-research-report
-   # 1024 商店渠道：先 npm i -g dsh1024，再
-   dsh1024 plugin --profile web add dsh-research-report
    # git 渠道（最新 main）
    dsh plugin --profile web add github:PerryLink/dsh-research-report
    ```
@@ -65,7 +63,10 @@ dsh plugin --profile web add dsh-research-report
 3. **验证与卸载**：
 
    ```sh
+   # macOS / Linux
    dsh --profile web --dump-config | grep dsh-research-report
+   # Windows PowerShell
+   dsh --profile web --dump-config | Select-String dsh-research-report
    # 离线复核已封存报告：
    dsh-research-verify --report research-reports/<topic>/<YYYYMMDD-HHmmss>
    # 卸载：dsh plugin --profile web remove dsh-research-report
