@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.5.10] - 2026-12-27
+
+- Compatibility: support DeepSeek Harness `0.4.0-rc.1` and Node `>=24.9.0 <25 || >=26.13.1`.
+
 ## [0.5.9] - 2026-12-26
 
 - feat(seal): emit research-report/after-seal event with manifest sealHash after durable write
