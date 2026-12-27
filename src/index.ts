@@ -165,9 +165,9 @@ export function apply(ctx: Context, config: Config): void {
     registerResearchReportCommands(commandCtx, service)
   })
 
-  ctx.systemPrompt.section({
+  ctx.effect(() => ctx.systemPrompt.section({
     name: 'dsh-research-report:workflow',
     order: 10,
     text: PROMPT_SECTION,
-  })
+  }), 'research-report: prompt section')
 }

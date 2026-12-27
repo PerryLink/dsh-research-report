@@ -59,7 +59,10 @@
         "@deepseek-ai/dsh-client-ui-slots",
         "@deepseek-ai/dsh-client-ui-tool"
       ]
-    }
+    },
+    "capabilities": [
+      "tools:register"
+    ]
   },
   "dshWorkshop": {
     "schema": "omdsh-workshop-package/v1",
@@ -124,13 +127,14 @@
     "evidence-ledger",
     "verifiable-report",
     "audit",
-    "citation-verification"
+    "citation-verification",
+    "perrylink"
   ],
   "engines": {
     "node": ">=24.9.0 <25",
     "dsh": ">=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0"
   },
-  "packageManager": "pnpm@11.7.0",
+  "packageManager": "pnpm@11.28.5",
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.5-alpha.1 || ~4.2.0-alpha.3 || ~4.2.2-alpha.3",
     "@deepseek-ai/dsh-commands": ">=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0 || >=0.2.0-0 <0.4.0-0 || >=0.2.1-0 <0.4.0-0 || >=0.2.2-0 <0.4.0-0 || >=0.2.3-0 <0.4.0-0 || >=0.3.0-0 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0",
