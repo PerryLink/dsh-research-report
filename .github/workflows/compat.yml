@@ -8,9 +8,9 @@ name: Compat
 #      run one keyless headless task. MISSING_CREDENTIAL proves the plugin tree
 #      loaded; a hang (pending service) hits the 120s timeout and fails, which
 #      is exactly how a missing injected service surfaces. The job runs a matrix
-#      over the host lines we release-test: npm latest (0.2.2-rc.5), npm
-#      alpha (0.2.3-alpha.4), and the 0.3.0-rc.3 candidate line, so each
-#      supported line gets a real profile smoke.
+#      over the host lines we release-test: the declared floor (0.3.0-rc.4)
+#      and the current 0.4.0-rc.1 line, so each supported line gets a real
+#      profile smoke.
 #   3. uninstall: the profile install must be fully reversible.
 # Platform guard: every assertion here is platform-neutral. Platform-specific
 # behavior (Windows/macOS-only rows) is never asserted on this Linux runner.
@@ -55,7 +55,7 @@ jobs:
       # the other line's result.
       fail-fast: false
       matrix:
-        dsh: ['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.3', '0.3.0-rc.4']
+        dsh: ['0.3.0-rc.4', '0.4.0-rc.1']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
