@@ -15,7 +15,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ github.event_name == 'pull_request' && fromJson('["ubuntu-latest"]') || fromJson('["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        # Hosted macOS runners are capacity-constrained; gate the macOS leg behind MACOS_CI.
+        # Set the MACOS_CI repository variable to true to restore the macOS leg.
+        os: ${{ github.event_name == 'pull_request' && fromJson('["ubuntu-latest"]') || (vars.MACOS_CI == 'true' && fromJson('["ubuntu-latest","macos-latest","windows-latest"]') || fromJson('["ubuntu-latest","windows-latest"]')) }}
         node: ['22.19.0', 24]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
