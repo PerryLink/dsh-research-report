@@ -119,7 +119,7 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
       },
       content: {
         type: 'string',
-        description: 'The verbatim snapshot text. When omitted, the origin is captured (URL fetched / file read), or the sessionRef range is projected when ctx.sessionQuery is mounted; DOI evidence requires inline content unless sessionRef captures it.',
+        description: 'The verbatim snapshot text. When omitted, the origin is captured (URL fetched / file read), or the sessionRef range is projected when ctx.sessionQuery is mounted; DOI evidence requires inline…',
       },
       title: {
         type: 'string',
@@ -148,11 +148,11 @@ export function makeEvidenceAddTool(service: LocalResearchReportService) {
             },
           },
         },
-        description: 'Optional session-event anchor (sessionId + eventRange). With ctx.sessionQuery mounted, omitting `content` captures the deterministic event-range projection; inline `content` must appear verbatim in that projection. Without the service, inline content is required and the anchor remains unverified (manual session-log review).',
+        description: 'Optional session-event anchor (sessionId + eventRange). With ctx.sessionQuery mounted, omitting `content` captures the deterministic event-range projection; inline `content` must appear…',
       },
       sourceFile: {
         type: 'string',
-        description: 'Optional workspace-relative original file (PDF, Office, image, CSV, …). Its exact bytes are stored in ledger/blobs and its metadata is sealed; `content` must still carry the text projection used by claims.',
+        description: 'Optional workspace-relative original file (PDF, Office, image, CSV, …). Its exact bytes are stored in ledger/blobs and its metadata is sealed; `content` must still carry the text projection…',
       },
     },
     output: {

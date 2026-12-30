@@ -143,6 +143,8 @@ const PROMPT_SECTION = [
  * @param config - raw plugin config.
  */
 export function apply(ctx: Context, config: Config): void {
+  const fiber = (ctx as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+  if (fiber?.isDisposed || fiber?.signal?.aborted) return
   const resolved = resolveConfig(config)
   const logger = ctx.logger('research-report')
   if (!resolved.enabled) {
@@ -162,6 +164,8 @@ export function apply(ctx: Context, config: Config): void {
   // Optional human command surface: active only when the composition mounts
   // ctx.commands, so service-only profiles keep the same inject contract.
   ctx.inject(['commands'], (commandCtx) => {
+    const cmdFiber = (commandCtx as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+    if (fiber?.isDisposed || fiber?.signal?.aborted || cmdFiber?.isDisposed || cmdFiber?.signal?.aborted) return
     registerResearchReportCommands(commandCtx, service)
   })
 

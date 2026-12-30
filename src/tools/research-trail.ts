@@ -185,6 +185,7 @@ export function makeResearchTrailTool(service: LocalResearchReportService) {
         return [{ type: 'text', text: result.markdown }]
       },
     },
+    isConcurrencySafe: () => true,
     async execute(args, exec) {
       exec.signal.throwIfAborted()
       const session = exec.agent?.session

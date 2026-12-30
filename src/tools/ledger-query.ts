@@ -255,6 +255,7 @@ export function makeLedgerQueryTool(service: LocalResearchReportService) {
       schema: OUTPUT_SCHEMA,
       render: (_args, value) => renderValue(value as LedgerQueryValue),
     },
+    isConcurrencySafe: () => true,
     async execute(args, exec): Promise<LedgerQueryValue> {
       exec.signal.throwIfAborted()
       const session = exec.agent?.session
