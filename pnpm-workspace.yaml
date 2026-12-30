@@ -8,6 +8,7 @@ onlyBuiltDependencies:
 # minimum-release-age window; exclude @deepseek-ai so installs resolve.
 minimumReleaseAgeExclude:
   - '@deepseek-ai/*'
+  - '@perrylink/dsh-core@0.1.0'
 allowBuilds:
   esbuild: true
 verifyDepsBeforeRun: false
