@@ -189,7 +189,8 @@
     "oxlint": "0.18.1",
     "tsdown": "^0.23.1",
     "typescript": "^5.9.0",
-    "vitest": "^3.2.0"
+    "vitest": "^3.2.0",
+    "@perrylink/dsh-core": "^0.1.0"
   },
   "scripts": {
     "coverage": "vitest run --coverage",
