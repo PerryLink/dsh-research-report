@@ -12,5 +12,5 @@ export default defineConfig({
   // Everything under @deepseek-ai/* is provided by the host at runtime; the
   // runtime dependency stays external and resolves from the profile's
   // node_modules.
-  deps: { neverBundle: [/^@deepseek-ai\//] },
+  deps: { neverBundle: [/^@perrylink\/dsh-core(?:\/|$)/, /^@deepseek-ai\//] },
 })

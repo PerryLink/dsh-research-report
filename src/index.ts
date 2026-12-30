@@ -19,6 +19,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import { isFiberLive } from '@perrylink/dsh-core/runtime/lifecycle'
 // Type-only: registers the `ctx.systemPrompt` Context merge for the inject.
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import { Config, resolveConfig } from './config.ts'
@@ -143,8 +144,8 @@ const PROMPT_SECTION = [
  * @param config - raw plugin config.
  */
 export function apply(ctx: Context, config: Config): void {
+  if (!isFiberLive(ctx)) return
   const fiber = (ctx as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-  if (fiber?.isDisposed || fiber?.signal?.aborted) return
   const resolved = resolveConfig(config)
   const logger = ctx.logger('research-report')
   if (!resolved.enabled) {
