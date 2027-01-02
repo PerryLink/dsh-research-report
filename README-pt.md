@@ -18,7 +18,7 @@ Um motor de relatórios de pesquisa verificáveis para DeepSeek Harness: vincula
 > Downloads acumulados no npm: **28,227** (2026-08-19 a 2026-12-21, [API oficial](https://api.npmjs.org/downloads/point/2026-08-19:2026-12-21/dsh-research-report); contagem bruta do npm incl. CI/espelhos/bots)
 <!-- /automd:npm-downloads -->
 
-[简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · **Português** · [हिन्दी](README-hi.md)
+[简体中文](README.md) · [繁體中文](README-zh-TW.md) · [English](README-en.md) · [日本語](README-ja.md) · [한국어](README-ko.md) · [हिन्दी](README-hi.md) · [Español](README-es.md) · [Português](README-pt.md) · [Français](README-fr.md) · [Deutsch](README-de.md) · [Русский](README-ru.md)
 
 ```sh
 dsh plugin --profile web add dsh-research-report
